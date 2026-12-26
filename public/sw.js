@@ -1,6 +1,6 @@
 /* Click & Go Delivery — Service Worker (PWA + Web Push) */
-const CACHE_NAME = 'clickgo-pwa-v1';
-const SHELL_ASSETS = ['/manifest.json', '/icon-192.png', '/icon-512.png'];
+const CACHE_NAME = 'clickgo-pwa-v2';
+const SHELL_ASSETS = ['/manifest.json', '/icon-192.png?v=2', '/icon-512.png?v=2', '/icon-512-maskable.png?v=2'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
