@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "Click & Go Delivery",
   "short_name": "Click & Go",
   "description": "لوحة الكباتن والمطاعم والمشرف لمنصة Click & Go Delivery",
@@ -9,22 +10,22 @@
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#0E7C86",
-  "background_color": "#F4F8F9",
+  "background_color": "#FFFFFF",
   "icons": [
     {
-      "src": "/icon-192.png?v=2",
+      "src": "/icon-192.png?v=3",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512.png?v=2",
+      "src": "/icon-512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon-512-maskable.png?v=2",
+      "src": "/icon-512-maskable.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
