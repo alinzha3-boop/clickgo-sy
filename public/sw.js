@@ -1,11 +1,19 @@
-/* Click & Go Delivery — Service Worker (PWA + Web Push) */
-const CACHE_NAME = 'clickgo-pwa-v2';
-const SHELL_ASSETS = ['/manifest.json', '/icon-192.png?v=2', '/icon-512.png?v=2', '/icon-512-maskable.png?v=2'];
+/* Click & Go Delivery — Service Worker v3 (PWA + Web Push + Safe Offline Fallback) */
+const CACHE_NAME = 'clickgo-pwa-v3';
+const SHELL_ASSETS = [
+  '/',
+  '/manifest.json',
+  '/icon-192.png?v=3',
+  '/icon-512.png?v=3',
+  '/icon-512-maskable.png?v=3'
+];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(SHELL_ASSETS.map((url) => cache.add(url)))
+    )
   );
 });
 
@@ -24,15 +32,40 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/send-push' || url.pathname === '/health') return;
 
-  // Network-first for HTML, cache fallback for icons/manifest
+  // Network-first for HTML/navigation, always return a valid Response (never undefined)
   if (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/'))
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = await caches.match('/');
+          if (cached) return cached;
+          return new Response(
+            '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Click &amp; Go</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#F4F8F9;color:#0F172A"><h2>لا يوجد اتصال بالإنترنت</h2><p>تحقق من الشبكة وأعد المحاولة.</p><button onclick="location.reload()" style="padding:12px 24px;border:none;border-radius:10px;background:#0E7C86;color:#fff;font-size:16px;font-weight:700">إعادة المحاولة</button></body></html>',
+            { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
+        })
     );
     return;
   }
+
   event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
+    caches.match(req).then((cached) =>
+      cached ||
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+    )
   );
 });
 
@@ -47,8 +80,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Click & Go Delivery';
   const options = {
     body: data.body || 'يوجد طلب جديد بانتظارك',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: '/icon-192.png?v=3',
+    badge: '/icon-192.png?v=3',
     tag: data.tag || 'clickgo-order',
     renotify: true,
     requireInteraction: true,
@@ -68,7 +101,13 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
         if ('focus' in client) {
-          client.navigate(targetUrl).catch(() => {});
+          try {
+            const current = new URL(client.url);
+            const target = new URL(targetUrl, self.location.origin);
+            if (current.pathname !== target.pathname) {
+              client.navigate(target.href).catch(() => {});
+            }
+          } catch (e) {}
           return client.focus();
         }
       }
