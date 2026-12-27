@@ -5310,7 +5310,7 @@
               <div><span>الهاتف</span><b>${escPrintHtml_(c.phone || '-')}</b></div>
               <div><span>طلبات اليوم</span><b>${c.dailyOrders || 0}</b></div>
               <div><span>توصيل اليوم</span><b>${c.dailyDeliveryTotal || 0}</b></div>
-              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${c.netDue || c.companyFee || 0}</b></div>
+              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${c.companyFee != null && c.companyFee !== '' ? c.companyFee : Math.round(((c.dailyDeliveryTotal || 0) * (c.rate || 0)) * 100) / 100}</b></div>
             </div>
             <div class="entity-actions">
               <button class="btn btn-sm btn-outline" onclick="focusCaptainOnMap('${escPrintHtml_(c.code)}')">📍 الموقع</button>
