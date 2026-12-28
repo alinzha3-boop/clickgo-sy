@@ -3003,10 +3003,15 @@
       get(target, prop) {
         if (prop in target || typeof prop !== 'string') return target[prop];
         return function (...args) {
+          const payload = { apiAction: prop, args: args };
+          try {
+            const tok = (window.STATE && window.STATE.user && window.STATE.user.adminToken) || localStorage.getItem('cng_admin_token') || '';
+            if (tok) payload.adminToken = tok;
+          } catch (e) {}
           fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ apiAction: prop, args: args })
+            body: JSON.stringify(payload)
           })
             .then((r) => r.json())
             .then((json) => {
@@ -3536,6 +3541,7 @@
         if (!res.ok) {
           localStorage.removeItem(STORAGE_KEY);
           localStorage.removeItem(PIN_STORAGE_KEY);
+      try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
           document.getElementById('loginErr').textContent = res.msg;
           return;
         }
@@ -3543,6 +3549,10 @@
         if (pin) localStorage.setItem(PIN_STORAGE_KEY, pin);
         else localStorage.removeItem(PIN_STORAGE_KEY);
 
+        try {
+          if (res && res.adminToken) localStorage.setItem('cng_admin_token', res.adminToken);
+          else localStorage.removeItem('cng_admin_token');
+        } catch (e) {}
         STATE.user = res;
         if (res.logo) {
           document.getElementById('watermark').style.backgroundImage = 'url(' + res.logo + ')';
@@ -3619,6 +3629,7 @@
       if (typeof lockRestLog === 'function') lockRestLog();
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(PIN_STORAGE_KEY);
+      try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
       if (STATE.user && STATE.user.role === 'captain') google.script.run.logoutCaptain(STATE.user.code);
       clearInterval(STATE.pingTimer);
       clearInterval(STATE.refreshTimer);
@@ -5310,7 +5321,7 @@
               <div><span>الهاتف</span><b>${escPrintHtml_(c.phone || '-')}</b></div>
               <div><span>طلبات اليوم</span><b>${c.dailyOrders || 0}</b></div>
               <div><span>توصيل اليوم</span><b>${c.dailyDeliveryTotal || 0}</b></div>
-              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${c.companyFee != null && c.companyFee !== '' ? c.companyFee : Math.round(((c.dailyDeliveryTotal || 0) * (c.rate || 0)) * 100) / 100}</b></div>
+              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null) ? c.companyFee : Math.round(((c.dailyDeliveryTotal || 0) * (c.rate || 0)) * 100) / 100}</b></div>
             </div>
             <div class="entity-actions">
               <button class="btn btn-sm btn-outline" onclick="focusCaptainOnMap('${escPrintHtml_(c.code)}')">📍 الموقع</button>
