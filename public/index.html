@@ -3003,22 +3003,23 @@
       get(target, prop) {
         if (prop in target || typeof prop !== 'string') return target[prop];
         return function (...args) {
-          const payload = { apiAction: prop, args: args };
-          try {
-            const tok = (window.STATE && window.STATE.user && window.STATE.user.adminToken) || localStorage.getItem('cng_admin_token') || '';
-            if (tok) payload.adminToken = tok;
-          } catch (e) {}
+          let adminToken = '';
+          try { adminToken = localStorage.getItem('cng_admin_token') || ''; } catch (e) {}
           fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({ apiAction: prop, args: args, adminToken: adminToken })
           })
             .then((r) => r.json())
             .then((json) => {
               if (json && json.ok) {
                 if (typeof successCb === 'function') successCb(json.result);
               } else {
-                const err = new Error((json && json.error) || 'API Error');
+                const errMsg = (json && json.error) || 'API Error';
+                if (json && json.authRequired) {
+                  try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
+                }
+                const err = new Error(errMsg);
                 if (typeof failureCb === 'function') failureCb(err);
               }
             })
@@ -3039,6 +3040,17 @@
   if (isStandaloneHost && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+  if ('serviceWorker' in navigator && !window._cngSwMsgBound) {
+    window._cngSwMsgBound = true;
+    navigator.serviceWorker.addEventListener('message', () => {
+      try {
+        if (typeof STATE !== 'undefined' && STATE.user) {
+          STATE.lastOrdersVer = '';
+          if (typeof loadData === 'function') loadData(true);
+        }
+      } catch (e) {}
     });
   }
 
@@ -3549,10 +3561,6 @@
         if (pin) localStorage.setItem(PIN_STORAGE_KEY, pin);
         else localStorage.removeItem(PIN_STORAGE_KEY);
 
-        try {
-          if (res && res.adminToken) localStorage.setItem('cng_admin_token', res.adminToken);
-          else localStorage.removeItem('cng_admin_token');
-        } catch (e) {}
         STATE.user = res;
         if (res.logo) {
           document.getElementById('watermark').style.backgroundImage = 'url(' + res.logo + ')';
@@ -3609,13 +3617,38 @@
           startCaptainGpsTracking();
           window.addEventListener('beforeunload', () => google.script.run.logoutCaptain(STATE.user.code));
         }
-        if (res.role === 'admin') { document.body.classList.add('admin-wide'); document.getElementById('adminView').classList.remove('hidden'); }
+        if (res.role === 'admin') {
+          if (res.adminToken) { try { localStorage.setItem('cng_admin_token', res.adminToken); } catch (e) {} }
+          document.body.classList.add('admin-wide');
+          document.getElementById('adminView').classList.remove('hidden');
+        }
 
         loadData();
         if (STATE.refreshTimer) clearInterval(STATE.refreshTimer);
+        STATE.lastOrdersVer = (STATE.data && STATE.data.ordersVersion !== undefined) ? String(STATE.data.ordersVersion) : '';
+        STATE.lastFullSyncAt = Date.now();
         STATE.refreshTimer = setInterval(() => {
-          if (!document.hidden) loadData(true);
-        }, 10000);
+          if (document.hidden || !STATE.user) return;
+          if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+          google.script.run
+            .withSuccessHandler((ver) => {
+              const v = String(ver || '0');
+              const stale = (Date.now() - (STATE.lastFullSyncAt || 0)) > 30000;
+              if (v !== STATE.lastOrdersVer || stale) {
+                STATE.lastOrdersVer = v;
+                STATE.lastFullSyncAt = Date.now();
+                loadData(true);
+              }
+            })
+            .withFailureHandler(() => {
+              const stale = (Date.now() - (STATE.lastFullSyncAt || 0)) > 15000;
+              if (stale) {
+                STATE.lastFullSyncAt = Date.now();
+                loadData(true);
+              }
+            })
+            .getOrdersVersion();
+        }, 2500);
         if (!window._cngVisibilityBound) {
           window._cngVisibilityBound = true;
           document.addEventListener('visibilitychange', () => {
@@ -3629,7 +3662,6 @@
       if (typeof lockRestLog === 'function') lockRestLog();
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(PIN_STORAGE_KEY);
-      try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
       if (STATE.user && STATE.user.role === 'captain') google.script.run.logoutCaptain(STATE.user.code);
       clearInterval(STATE.pingTimer);
       clearInterval(STATE.refreshTimer);
@@ -3718,6 +3750,7 @@
       if (!STATE.user) return;
       if (STATE.isLoadingData) {
         if (!isBg) STATE.pendingManualReload = true;
+        else STATE.pendingBgReload = true;
         return;
       }
       STATE.isLoadingData = true;
@@ -3725,13 +3758,21 @@
         STATE.isLoadingData = false;
         if (STATE.pendingManualReload) {
           STATE.pendingManualReload = false;
+          STATE.pendingBgReload = false;
           loadData(false);
+        } else if (STATE.pendingBgReload) {
+          STATE.pendingBgReload = false;
+          loadData(true);
         }
       };
       google.script.run
         .withSuccessHandler(data => {
           done();
           STATE.data = data;
+          if (data && data.ordersVersion !== undefined) {
+            STATE.lastOrdersVer = String(data.ordersVersion);
+            STATE.lastFullSyncAt = Date.now();
+          }
           if (STATE.user.role === 'cashier') renderCashier(data);
           if (STATE.user.role === 'captain') renderCaptain(data);
           if (STATE.user.role === 'admin') renderAdmin(data, !!isBg);
@@ -5321,7 +5362,7 @@
               <div><span>الهاتف</span><b>${escPrintHtml_(c.phone || '-')}</b></div>
               <div><span>طلبات اليوم</span><b>${c.dailyOrders || 0}</b></div>
               <div><span>توصيل اليوم</span><b>${c.dailyDeliveryTotal || 0}</b></div>
-              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null) ? c.companyFee : Math.round(((c.dailyDeliveryTotal || 0) * (c.rate || 0)) * 100) / 100}</b></div>
+              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null && c.companyFee !== '') ? c.companyFee : (c.netDue || 0)}</b></div>
             </div>
             <div class="entity-actions">
               <button class="btn btn-sm btn-outline" onclick="focusCaptainOnMap('${escPrintHtml_(c.code)}')">📍 الموقع</button>
