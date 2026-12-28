@@ -6131,8 +6131,8 @@
               <div id="admManualAreaWrap" class="hidden" style="margin-top:8px; background:#FFF7ED; border:1px solid #FDBA74; border-radius:10px; padding:10px;">
                 <label style="margin-top:0;">اسم المنطقة اليدوية *</label>
                 <input type="text" id="admManualAreaInp" placeholder="أدخل اسم المنطقة">
-                <label>أجرة التوصيل اليدوية (ل.س جديدة — حد أدنى 120) *</label>
-                <input type="number" id="admManualFeeInp" min="120" step="10" placeholder="مثال: 150">
+                <label>أجرة التوصيل اليدوية (ل.س جديدة — من 0 فأكثر) *</label>
+                <input type="number" id="admManualFeeInp" min="0" step="any" placeholder="مثال: 0 أو 150">
               </div>
             </div>
 
@@ -6148,8 +6148,8 @@
                   <input type="text" id="admExtArea" placeholder="مثال: المزة جبل">
                 </div>
                 <div>
-                  <label>أجرة التوصيل (حد أدنى 120) *</label>
-                  <input type="number" id="admExtFee" min="120" step="10" placeholder="مثال: 150">
+                  <label>أجرة التوصيل (من 0 فأكثر) *</label>
+                  <input type="number" id="admExtFee" min="0" step="any" placeholder="مثال: 0 أو 150">
                 </div>
               </div>
             </div>
@@ -6301,10 +6301,11 @@
         const extName = ((document.getElementById('admExtRestName') || {}).value || '').trim();
         const extPhone = normalizePhoneDigits(((document.getElementById('admExtRestPhone') || {}).value || '').trim());
         const extArea = ((document.getElementById('admExtArea') || {}).value || '').trim();
-        const extFee = Number((document.getElementById('admExtFee') || {}).value);
+        const extFeeRaw = String((document.getElementById('admExtFee') || {}).value || '').trim();
+        const extFee = Number(extFeeRaw);
         if (!extName) return showErr('يرجى إدخال اسم المطعم الخارجي.');
         if (!extArea) return showErr('يرجى إدخال اسم المنطقة.');
-        if (isNaN(extFee) || extFee < 120) return showErr('يرجى إدخال أجرة توصيل صحيحة (الحد الأدنى 120 ليرة جديدة).');
+        if (extFeeRaw === '' || isNaN(extFee) || extFee < 0) return showErr('يرجى إدخال أجرة توصيل صحيحة (0 أو أكثر).');
         payload.restaurant = extName;
         payload.extRestPhone = extPhone;
         payload.deliveryFee = extFee;
@@ -6319,9 +6320,10 @@
 
         if (ADMIN_ORDER_MANUAL) {
           const manualArea = ((document.getElementById('admManualAreaInp') || {}).value || '').trim();
-          const manualFee = Number((document.getElementById('admManualFeeInp') || {}).value);
+          const manualFeeRaw = String((document.getElementById('admManualFeeInp') || {}).value || '').trim();
+          const manualFee = Number(manualFeeRaw);
           if (!manualArea) return showErr('يرجى إدخال اسم المنطقة اليدوية.');
-          if (isNaN(manualFee) || manualFee < 120) return showErr('يرجى إدخال أجرة توصيل صحيحة (الحد الأدنى 120 ليرة جديدة).');
+          if (manualFeeRaw === '' || isNaN(manualFee) || manualFee < 0) return showErr('يرجى إدخال أجرة توصيل صحيحة (0 أو أكثر).');
           const areas = getAdminAreasForRestaurant_(restName);
           const normInput = normalizeArabic(manualArea);
           const existing = areas.find(a => normalizeArabic(a.area) === normInput);
