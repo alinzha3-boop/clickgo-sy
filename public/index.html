@@ -3003,23 +3003,24 @@
       get(target, prop) {
         if (prop in target || typeof prop !== 'string') return target[prop];
         return function (...args) {
-          let adminToken = '';
-          try { adminToken = localStorage.getItem('cng_admin_token') || ''; } catch (e) {}
+          const payload = { apiAction: prop, args: args };
+          try {
+            const admTok = (typeof STATE !== 'undefined' && STATE.user && STATE.user.adminToken)
+              ? STATE.user.adminToken
+              : (localStorage.getItem('cng_admin_token') || '');
+            if (admTok) payload.adminToken = admTok;
+          } catch (e) {}
           fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ apiAction: prop, args: args, adminToken: adminToken })
+            body: JSON.stringify(payload)
           })
             .then((r) => r.json())
             .then((json) => {
               if (json && json.ok) {
                 if (typeof successCb === 'function') successCb(json.result);
               } else {
-                const errMsg = (json && json.error) || 'API Error';
-                if (json && json.authRequired) {
-                  try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
-                }
-                const err = new Error(errMsg);
+                const err = new Error((json && json.error) || 'API Error');
                 if (typeof failureCb === 'function') failureCb(err);
               }
             })
@@ -3045,12 +3046,10 @@
   if ('serviceWorker' in navigator && !window._cngSwMsgBound) {
     window._cngSwMsgBound = true;
     navigator.serviceWorker.addEventListener('message', () => {
-      try {
-        if (typeof STATE !== 'undefined' && STATE.user) {
-          STATE.lastOrdersVer = '';
-          if (typeof loadData === 'function') loadData(true);
-        }
-      } catch (e) {}
+      if (typeof STATE !== 'undefined' && STATE.user) {
+        STATE.lastOrdersVer = '';
+        if (typeof loadData === 'function') loadData(true);
+      }
     });
   }
 
@@ -3553,7 +3552,7 @@
         if (!res.ok) {
           localStorage.removeItem(STORAGE_KEY);
           localStorage.removeItem(PIN_STORAGE_KEY);
-      try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
+          try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
           document.getElementById('loginErr').textContent = res.msg;
           return;
         }
@@ -3561,6 +3560,13 @@
         if (pin) localStorage.setItem(PIN_STORAGE_KEY, pin);
         else localStorage.removeItem(PIN_STORAGE_KEY);
 
+        try {
+          if (res.role === 'admin' && res.adminToken) {
+            localStorage.setItem('cng_admin_token', res.adminToken);
+          } else {
+            localStorage.removeItem('cng_admin_token');
+          }
+        } catch (e) {}
         STATE.user = res;
         if (res.logo) {
           document.getElementById('watermark').style.backgroundImage = 'url(' + res.logo + ')';
@@ -3617,15 +3623,11 @@
           startCaptainGpsTracking();
           window.addEventListener('beforeunload', () => google.script.run.logoutCaptain(STATE.user.code));
         }
-        if (res.role === 'admin') {
-          if (res.adminToken) { try { localStorage.setItem('cng_admin_token', res.adminToken); } catch (e) {} }
-          document.body.classList.add('admin-wide');
-          document.getElementById('adminView').classList.remove('hidden');
-        }
+        if (res.role === 'admin') { document.body.classList.add('admin-wide'); document.getElementById('adminView').classList.remove('hidden'); }
 
         loadData();
         if (STATE.refreshTimer) clearInterval(STATE.refreshTimer);
-        STATE.lastOrdersVer = (STATE.data && STATE.data.ordersVersion !== undefined) ? String(STATE.data.ordersVersion) : '';
+        STATE.lastOrdersVer = (STATE.data && STATE.data.ordersVersion) ? String(STATE.data.ordersVersion) : '';
         STATE.lastFullSyncAt = Date.now();
         STATE.refreshTimer = setInterval(() => {
           if (document.hidden || !STATE.user) return;
@@ -3636,13 +3638,6 @@
               const stale = (Date.now() - (STATE.lastFullSyncAt || 0)) > 30000;
               if (v !== STATE.lastOrdersVer || stale) {
                 STATE.lastOrdersVer = v;
-                STATE.lastFullSyncAt = Date.now();
-                loadData(true);
-              }
-            })
-            .withFailureHandler(() => {
-              const stale = (Date.now() - (STATE.lastFullSyncAt || 0)) > 15000;
-              if (stale) {
                 STATE.lastFullSyncAt = Date.now();
                 loadData(true);
               }
@@ -3662,11 +3657,89 @@
       if (typeof lockRestLog === 'function') lockRestLog();
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(PIN_STORAGE_KEY);
+      try { localStorage.removeItem('cng_admin_token'); } catch (e) {}
       if (STATE.user && STATE.user.role === 'captain') google.script.run.logoutCaptain(STATE.user.code);
       clearInterval(STATE.pingTimer);
       clearInterval(STATE.refreshTimer);
       if (STATE.gpsTimer) { clearInterval(STATE.gpsTimer); STATE.gpsTimer = null; }
+      if (typeof stopCaptainFastWatch_ === 'function') stopCaptainFastWatch_();
       location.reload();
+    }
+
+    function capDistMeters_(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function acquireCapWakeLock_() {
+      try {
+        if ('wakeLock' in navigator && !STATE.capWakeLock) {
+          navigator.wakeLock.request('screen').then(lock => {
+            STATE.capWakeLock = lock;
+            lock.addEventListener('release', () => { STATE.capWakeLock = null; });
+          }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function releaseCapWakeLock_() {
+      try {
+        if (STATE.capWakeLock) {
+          STATE.capWakeLock.release().catch(() => {});
+          STATE.capWakeLock = null;
+        }
+      } catch (e) {}
+    }
+
+    function pushCaptainCoords_(coords, forceSend) {
+      if (!STATE.user || STATE.user.role !== 'captain' || !coords) return;
+      const statusEl = document.getElementById('capGpsStatus');
+      const textEl = document.getElementById('capGpsText');
+      const lat = coords.latitude;
+      const lng = coords.longitude;
+      const now = Date.now();
+      const activeOid = String(STATE.capActiveOrderId || '').trim();
+
+      const minIntervalMs = activeOid ? 4000 : 18000;
+      const movedM = (STATE.lastSentLat != null && STATE.lastSentLng != null)
+        ? capDistMeters_(STATE.lastSentLat, STATE.lastSentLng, lat, lng)
+        : 9999;
+      const elapsed = now - (STATE.lastGpsSentAt || 0);
+
+      STATE.gpsReady = true;
+      STATE.lastLat = lat;
+      STATE.lastLng = lng;
+
+      if (statusEl) {
+        statusEl.classList.add('gps-ok');
+        statusEl.classList.remove('gps-err');
+        statusEl.title = activeOid
+          ? ('تتبع لحظي نشط للطلب #' + activeOid)
+          : 'الموقع المباشر مفعّل ويُحدّث تلقائياً';
+      }
+      if (textEl) {
+        textEl.textContent = activeOid ? ('GPS لحظي #' + activeOid) : 'GPS فعّال';
+      }
+
+      if (!forceSend && elapsed < minIntervalMs && movedM < 15) return;
+
+      STATE.lastGpsSentAt = now;
+      STATE.lastSentLat = lat;
+      STATE.lastSentLng = lng;
+
+      const meta = {
+        accuracy: coords.accuracy != null ? Math.round(coords.accuracy) : null,
+        speed: (coords.speed != null && !isNaN(coords.speed) && coords.speed >= 0) ? Number(coords.speed.toFixed(2)) : null,
+        heading: (coords.heading != null && !isNaN(coords.heading) && coords.heading >= 0) ? Math.round(coords.heading) : null,
+        orderId: activeOid || ''
+      };
+      google.script.run.updateCaptainLocationFromBrowser(STATE.user.code, lat, lng, meta);
     }
 
     function sendCaptainGpsOnce_(isManualClick) {
@@ -3675,16 +3748,7 @@
       const textEl = document.getElementById('capGpsText');
       navigator.geolocation.getCurrentPosition(
         pos => {
-          STATE.gpsReady = true;
-          STATE.lastLat = pos.coords.latitude;
-          STATE.lastLng = pos.coords.longitude;
-          if (statusEl) {
-            statusEl.classList.add('gps-ok');
-            statusEl.classList.remove('gps-err');
-            statusEl.title = 'الموقع المباشر مفعّل ويُحدّث تلقائياً';
-          }
-          if (textEl) textEl.textContent = 'GPS فعّال';
-          google.script.run.updateCaptainLocationFromBrowser(STATE.user.code, STATE.lastLat, STATE.lastLng);
+          pushCaptainCoords_(pos.coords, Boolean(isManualClick || STATE.capActiveOrderId));
         },
         err => {
           STATE.gpsReady = false;
@@ -3698,8 +3762,40 @@
             alert('⚠️ يرجى تشغيل الموقع (GPS) في جهازك والسماح للمتصفح بالوصول إليه لتتمكن من قبول الطلبات.');
           }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: STATE.capActiveOrderId ? 2000 : 12000 }
       );
+    }
+
+    function stopCaptainFastWatch_() {
+      if (STATE.capWatchId != null && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(STATE.capWatchId); } catch (e) {}
+        STATE.capWatchId = null;
+      }
+      releaseCapWakeLock_();
+    }
+
+    function syncCaptainActiveOrderTracking_(activeOrders) {
+      if (!STATE.user || STATE.user.role !== 'captain') return;
+      const list = Array.isArray(activeOrders) ? activeOrders : [];
+      const active = list.find(o => o && (o.status === 'قيد التوصيل' || o.status === 'تم الاستلام من المطعم')) ||
+                     list.find(o => o && o.status === 'تم قبول الكابتن');
+      const newOid = active ? String(active.id || '').trim() : '';
+      const changed = newOid !== (STATE.capActiveOrderId || '');
+      STATE.capActiveOrderId = newOid;
+
+      if (newOid) {
+        acquireCapWakeLock_();
+        if (STATE.capWatchId == null && navigator.geolocation) {
+          STATE.capWatchId = navigator.geolocation.watchPosition(
+            pos => pushCaptainCoords_(pos.coords, false),
+            () => {},
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 2000 }
+          );
+        }
+        if (changed) sendCaptainGpsOnce_(true);
+      } else {
+        stopCaptainFastWatch_();
+      }
     }
 
     function startCaptainGpsTracking() {
@@ -3710,9 +3806,23 @@
         if (textEl) textEl.textContent = 'لا يدعم GPS';
         return;
       }
-      sendCaptainGpsOnce_();
+      sendCaptainGpsOnce_(true);
       if (STATE.gpsTimer) clearInterval(STATE.gpsTimer);
-      STATE.gpsTimer = setInterval(sendCaptainGpsOnce_, 20000);
+      STATE.gpsTimer = setInterval(() => {
+        if (!STATE.user || STATE.user.role !== 'captain') return;
+        // في وضع الطلب النشط يعمل watchPosition، والـ interval احتياطي كل 5 ثوانٍ إذا ثبتت الإشارة
+        if (STATE.capActiveOrderId) {
+          if ((Date.now() - (STATE.lastGpsSentAt || 0)) >= 4500) sendCaptainGpsOnce_(false);
+        } else {
+          if ((Date.now() - (STATE.lastGpsSentAt || 0)) >= 18000) sendCaptainGpsOnce_(false);
+        }
+      }, 5000);
+      if (!window._cngWakeVisBound) {
+        window._cngWakeVisBound = true;
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && STATE.capActiveOrderId) acquireCapWakeLock_();
+        });
+      }
     }
 
     
@@ -4161,6 +4271,9 @@
       if (availCntEl) availCntEl.textContent = (data.availableOrders || []).length;
       const mineCntEl = document.getElementById('capMineCnt');
       if (mineCntEl) mineCntEl.textContent = activeMine.length;
+      if (typeof syncCaptainActiveOrderTracking_ === 'function') {
+        syncCaptainActiveOrderTracking_(activeMine);
+      }
       if (typeof updateCapGuidanceAndSticky_ === 'function') {
         updateCapGuidanceAndSticky_(activeMine, data.availableOrders || []);
       }
@@ -4753,7 +4866,7 @@
         } else {
           stopAdminMapAutoRefresh_();
         }
-      }, 15000);
+      }, 4000);
     }
 
     function stopAdminMapAutoRefresh_() {
@@ -4830,6 +4943,7 @@
 
     function resetAdminMapBounds() {
       STATE.adminFocusedCode = '';
+      STATE.adminFocusedOrderId = '';
       const map = ensureAdminMap_();
       if (!map) return;
       const locs = STATE.adminLastLocs || [];
@@ -4919,14 +5033,72 @@
       }
     }
 
-    function renderAdminLiveMap(liveLocations, keepZoom) {
+    function fmtLiveAge_(sec, minFallback) {
+      if (sec !== undefined && sec !== null && !isNaN(sec)) {
+        if (sec < 60) return 'منذ ' + sec + ' ث';
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return m < 10 ? ('منذ ' + m + ' د ' + (s > 0 ? s + ' ث' : '')) : ('منذ ' + m + ' د');
+      }
+      return 'منذ ' + (minFallback || 0) + ' د';
+    }
+
+    function clearAdminTrailLayers_(map) {
+      if (Array.isArray(STATE.adminTrailLayers)) {
+        STATE.adminTrailLayers.forEach(layer => { try { map.removeLayer(layer); } catch (e) {} });
+      }
+      STATE.adminTrailLayers = [];
+    }
+
+    function drawTrailOnAdminMap_(map, trail, isFocused) {
+      if (!map || !trail || !Array.isArray(trail.points) || trail.points.length < 1) return [];
+      const latlngs = trail.points
+        .filter(p => Array.isArray(p) && p.length >= 2 && !isNaN(p[0]) && !isNaN(p[1]))
+        .map(p => [Number(p[0]), Number(p[1])]);
+      if (latlngs.length === 0) return [];
+      if (!Array.isArray(STATE.adminTrailLayers)) STATE.adminTrailLayers = [];
+
+      // خط المسار (برتقالي بارز للمسار المركّز، وتيل أنيق لباقي الطلبات النشطة)
+      if (latlngs.length >= 2) {
+        const line = L.polyline(latlngs, {
+          color: isFocused ? '#F37021' : '#0E7C86',
+          weight: isFocused ? 5 : 3.5,
+          opacity: isFocused ? 0.92 : 0.72,
+          dashArray: isFocused ? null : '8, 6',
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(map);
+        line.bindPopup(`<div dir="rtl"><b>مسار الطلب #${escPrintHtml_(trail.orderId || '')}</b><br>${trail.capName ? ('🛵 ' + escPrintHtml_(trail.capName) + '<br>') : ''}📏 المسافة المقطوعة: <b>${Number(trail.totalKm || 0).toFixed(2)} كم</b><br>📍 النقاط المسجّلة: ${latlngs.length}</div>`);
+        STATE.adminTrailLayers.push(line);
+      }
+
+      // نقطة البداية (لحظة قبول الطلب)
+      const startPt = latlngs[0];
+      const startDot = L.circleMarker(startPt, {
+        radius: isFocused ? 7 : 5,
+        color: '#FFFFFF',
+        weight: 2,
+        fillColor: '#16A34A',
+        fillOpacity: 1
+      }).addTo(map).bindPopup(`<div dir="rtl">🟢 بداية التتبع — طلب #${escPrintHtml_(trail.orderId || '')}</div>`);
+      STATE.adminTrailLayers.push(startDot);
+
+      return latlngs;
+    }
+
+    function renderAdminLiveMap(liveLocations, keepZoom, trailsMap) {
       const locs = liveLocations || [];
+      const trails = (trailsMap && typeof trailsMap === 'object') ? trailsMap : (STATE.adminLastTrails || {});
       STATE.adminLastLocs = locs;
+      STATE.adminLastTrails = trails;
+
       const listEl = document.getElementById('adminLiveList');
       const timeEl = document.getElementById('adminMapLastUpdate');
       if (timeEl) {
         const now = new Date();
-        timeEl.textContent = 'آخر تحديث: ' + now.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const activeCount = Object.keys(trails).length;
+        timeEl.textContent = 'آخر تحديث: ' + now.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
+          (activeCount > 0 ? ` • ${activeCount} مسار نشط` : '');
       }
       if (!listEl) return;
 
@@ -4936,14 +5108,24 @@
         listEl.innerHTML = locs.map(l => {
           const safeCode = escPrintHtml_(l.code);
           const isFocused = STATE.adminFocusedCode && STATE.adminFocusedCode.toUpperCase() === String(l.code || '').toUpperCase();
+          const ordBadge = l.activeOrderId
+            ? `<span class="badge b-way" style="margin-right:4px; font-size:11px;">📦 #${escPrintHtml_(l.activeOrderId)}</span>`
+            : '';
+          const staleBadge = l.isStale
+            ? `<span class="badge b-cancel" style="margin-right:4px; font-size:11px;">⚠️ انقطاع إشارة</span>`
+            : '';
+          const speedTxt = (l.speedKmh !== null && l.speedKmh !== undefined) ? ` • ${l.speedKmh} كم/س` : '';
+          const tr = l.activeOrderId ? trails[l.activeOrderId] : null;
+          const distTxt = (tr && tr.totalKm) ? ` • ${Number(tr.totalKm).toFixed(2)} كم` : '';
           return `
           <div class="admin-live-cap-row ${isFocused ? 'is-focused' : ''}" data-cap-code="${safeCode}" onclick="focusCaptainOnMap('${safeCode}')">
             <div>
               <b>🛵 <span class="cap-name-link">${escPrintHtml_(l.name)}</span></b> (${safeCode})
               <span class="badge ${l.source==='telegram'?'b-way':'b-done'}" style="margin-right:4px;">${l.source==='telegram'?'تيليغرام':'متصفح'}</span>
+              ${ordBadge}${staleBadge}
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
-              <small style="color:var(--muted);">منذ ${l.ageMinutes} د</small>
+              <small style="color:${l.isStale ? '#DC2626' : 'var(--muted)'}; font-weight:${l.isStale ? '800' : '600'};">${fmtLiveAge_(l.ageSeconds, l.ageMinutes)}${speedTxt}${distTxt}</small>
               <span class="badge b-on" style="font-size:11.5px;">📍 عرض</span>
             </div>
           </div>`;
@@ -4955,23 +5137,44 @@
       STATE.adminMarkers.forEach(m => { try { map.removeLayer(m); } catch (e) {} });
       STATE.adminMarkers = [];
       STATE.adminMarkerByCode = {};
+      clearAdminTrailLayers_(map);
+
       const bounds = [];
+      // رسم جميع مسارات الطلبات النشطة
+      Object.keys(trails).forEach(oid => {
+        const tr = trails[oid];
+        const isFoc = Boolean(
+          (STATE.adminFocusedOrderId && String(STATE.adminFocusedOrderId) === String(oid)) ||
+          (STATE.adminFocusedCode && tr && String(tr.capCode || '').toUpperCase() === STATE.adminFocusedCode.toUpperCase())
+        );
+        const pts = drawTrailOnAdminMap_(map, tr, isFoc);
+        if (isFoc) pts.forEach(p => bounds.push(p));
+      });
+
       locs.forEach(l => {
         const codeKey = String(l.code || '').trim().toUpperCase();
+        const pinBg = l.isStale ? '#DC2626' : (l.activeOrderId ? '#F37021' : '#0E7C86');
+        const labelExtra = l.activeOrderId ? ` #${escPrintHtml_(l.activeOrderId)}` : '';
         const capIcon = L.divIcon({
           className: '',
-          html: `<div style="background:#0E7C86;color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.4);transform:translate(-50%,-50%);">🛵 ${escPrintHtml_(l.name)}</div>`,
+          html: `<div style="background:${pinBg};color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.42);transform:translate(-50%,-50%);">🛵 ${escPrintHtml_(l.name)}${labelExtra}</div>`,
           iconSize: [0, 0]
         });
+        const tr = l.activeOrderId ? trails[l.activeOrderId] : null;
+        const speedLine = (l.speedKmh !== null && l.speedKmh !== undefined) ? `<br>السرعة: <b>${l.speedKmh} كم/س</b>` : '';
+        const accLine = (l.accuracy !== null && l.accuracy !== undefined) ? `<br>دقة GPS: <b>±${l.accuracy} م</b>` : '';
+        const ordLine = l.activeOrderId ? `<br>طلب نشط: <b>#${escPrintHtml_(l.activeOrderId)}</b>${tr ? ` (${Number(tr.totalKm || 0).toFixed(2)} كم)` : ''}` : '';
+        const staleLine = l.isStale ? `<br><b style="color:#DC2626;">⚠️ انقطاع إشارة لأكثر من 30 ثانية</b>` : '';
         const marker = L.marker([l.lat, l.lng], { icon: capIcon })
           .addTo(map)
-          .bindPopup(`<div dir="rtl"><b>${escPrintHtml_(l.name)}</b> (${escPrintHtml_(l.code)})<br>المصدر: ${l.source==='telegram'?'تيليغرام':'متصفح'}<br>منذ ${l.ageMinutes} دقيقة</div>`);
+          .bindPopup(`<div dir="rtl"><b>${escPrintHtml_(l.name)}</b> (${escPrintHtml_(l.code)})<br>المصدر: ${l.source==='telegram'?'تيليغرام':'متصفح'}<br>آخر تحديث: <b>${fmtLiveAge_(l.ageSeconds, l.ageMinutes)}</b>${speedLine}${accLine}${ordLine}${staleLine}</div>`);
         STATE.adminMarkers.push(marker);
         STATE.adminMarkerByCode[codeKey] = marker;
         bounds.push([l.lat, l.lng]);
       });
+
       renderAdminMapRestaurants_(map);
-      if (!keepZoom && !STATE.adminFocusedCode) {
+      if (!keepZoom && !STATE.adminFocusedCode && !STATE.adminFocusedOrderId) {
         const allBounds = bounds.slice();
         if (allBounds.length === 0 && STATE.adminMapShowRestaurants && STATE.adminRestMarkers.length > 0) {
           STATE.adminRestMarkers.forEach(m => {
@@ -4986,10 +5189,82 @@
       setTimeout(() => { try { map.invalidateSize(); } catch (e) {} }, 200);
     }
 
+    function focusOrderOnMap(orderId) {
+      const oid = String(orderId || '').trim().replace(/^#/, '');
+      if (!oid) return;
+      STATE.adminFocusedOrderId = oid;
+      const mapTab = document.getElementById('adminLiveMapTab');
+      if (mapTab && mapTab.classList.contains('hidden')) {
+        switchAdminTab('live_map');
+      }
+      const msgEl = document.getElementById('adminMapSearchMsg');
+      if (msgEl) {
+        msgEl.classList.remove('is-err');
+        msgEl.textContent = `⏳ جاري تحميل المسار المباشر للطلب #${oid}...`;
+      }
+      google.script.run
+        .withSuccessHandler(res => {
+          const map = ensureAdminMap_();
+          if (!res || !res.ok || !map) {
+            if (msgEl) {
+              msgEl.classList.add('is-err');
+              msgEl.textContent = (res && res.msg) || `لا يوجد مسار مباشر متاح للطلب #${oid} حالياً.`;
+            }
+            return;
+          }
+          const trails = Object.assign({}, STATE.adminLastTrails || {});
+          if (res.trail && res.trail.orderId) {
+            trails[res.trail.orderId] = res.trail;
+            if (res.trail.capCode) STATE.adminFocusedCode = res.trail.capCode;
+          } else if (res.captainLive && res.captainLive.code) {
+            STATE.adminFocusedCode = res.captainLive.code;
+          }
+          renderAdminLiveMap(STATE.adminLastLocs || [], true, trails);
+          const pts = [];
+          if (res.trail && Array.isArray(res.trail.points)) {
+            res.trail.points.forEach(p => { if (p && p.length >= 2) pts.push([Number(p[0]), Number(p[1])]); });
+          }
+          if (res.captainLive && !isNaN(res.captainLive.lat) && !isNaN(res.captainLive.lng)) {
+            pts.push([Number(res.captainLive.lat), Number(res.captainLive.lng)]);
+          }
+          if (pts.length >= 2) {
+            map.fitBounds(pts, { padding: [46, 46], maxZoom: 16 });
+          } else if (pts.length === 1) {
+            map.setView(pts[0], 16, { animate: true });
+          }
+          if (msgEl) {
+            const ageTxt = res.captainLive ? fmtLiveAge_(res.captainLive.ageSeconds, res.captainLive.ageMinutes) : 'مسار محفوظ';
+            const kmTxt = (res.trail && res.trail.totalKm) ? ` • ${Number(res.trail.totalKm).toFixed(2)} كم` : '';
+            msgEl.classList.remove('is-err');
+            msgEl.textContent = `📍 تتبع الطلب #${oid} (${ageTxt}${kmTxt})`;
+          }
+        })
+        .withFailureHandler(() => {
+          if (msgEl) {
+            msgEl.classList.add('is-err');
+            msgEl.textContent = `تعذّر جلب مسار الطلب #${oid} حالياً.`;
+          }
+        })
+        .getOrderLiveTrailAdmin(oid);
+    }
+
     function refreshAdminLiveMap(isAuto) {
-      google.script.run.withSuccessHandler(locs => {
-        renderAdminLiveMap(locs || [], Boolean(isAuto));
-      }).getAllCaptainsLiveLocations();
+      google.script.run
+        .withSuccessHandler(snap => {
+          if (snap && snap.ok && Array.isArray(snap.captains)) {
+            renderAdminLiveMap(snap.captains, Boolean(isAuto), snap.trails || {});
+          } else {
+            google.script.run.withSuccessHandler(locs => {
+              renderAdminLiveMap(locs || [], Boolean(isAuto));
+            }).getAllCaptainsLiveLocations();
+          }
+        })
+        .withFailureHandler(() => {
+          google.script.run.withSuccessHandler(locs => {
+            renderAdminLiveMap(locs || [], Boolean(isAuto));
+          }).getAllCaptainsLiveLocations();
+        })
+        .getAdminLiveTrackingSnapshot();
     }
 
     const ADMIN_FILTERS = {
@@ -5362,7 +5637,7 @@
               <div><span>الهاتف</span><b>${escPrintHtml_(c.phone || '-')}</b></div>
               <div><span>طلبات اليوم</span><b>${c.dailyOrders || 0}</b></div>
               <div><span>توصيل اليوم</span><b>${c.dailyDeliveryTotal || 0}</b></div>
-              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null && c.companyFee !== '') ? c.companyFee : (c.netDue || 0)}</b></div>
+              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null) ? c.companyFee : Math.round((c.dailyDeliveryTotal || 0) * (c.rate || 0) * 100) / 100}</b></div>
             </div>
             <div class="entity-actions">
               <button class="btn btn-sm btn-outline" onclick="focusCaptainOnMap('${escPrintHtml_(c.code)}')">📍 الموقع</button>
@@ -6812,6 +7087,9 @@
         const nearestBtn = (o.status === 'جديد')
           ? `<button type="button" class="btn btn-sm btn-primary btn-block" style="margin-top:6px;" onclick="showNearestCaptains('${o.id}')">📍 اقتراح أقرب كابتن متاح</button>`
           : '';
+        const liveTrackBtn = (o.captain && (o.status === 'تم قبول الكابتن' || o.status === 'تم الاستلام من المطعم' || o.status === 'قيد التوصيل' || o.status === 'تم التسليم'))
+          ? `<button type="button" class="btn btn-sm btn-orange btn-block" style="margin-top:6px;" onclick="focusOrderOnMap('${o.id}')">🛰️ ${o.status === 'تم التسليم' ? 'عرض مسار التوصيل' : 'تتبع مباشر على الخريطة'}</button>`
+          : '';
         const logArr = Array.isArray(o.captainLog) ? o.captainLog : [];
         let timelineHtml = '';
         if (logArr.length > 0) {
@@ -6838,7 +7116,7 @@
             📋 <b>حالة الكابتن (${escPrintHtml_(o.captain)}):</b> ${escPrintHtml_(fallbackLabel)}
           </div>`;
         }
-        actions = `${timelineHtml}${phoneActions}${nearestBtn}${adminCancelBtn}`;
+        actions = `${timelineHtml}${phoneActions}${liveTrackBtn}${nearestBtn}${adminCancelBtn}`;
       }
 
       return `
