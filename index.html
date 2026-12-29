@@ -7493,9 +7493,9 @@
         actions = `
           ${latePickupHtml}
           ${restPhoneBar}
-          ${isOnWay ? captainCustomerBox : ''}
+          ${(isAccepted || isOnWay) ? captainCustomerBox : ''}
           ${stepBtn}
-          ${(isAccepted || isOnWay) ? `<button class="btn btn-sm btn-primary btn-block" style="margin-top:6px;" onclick="showMap('${o.restaurant}','${o.destination}')">🗺️ الخريطة</button>` : ''}${releaseBtn}`;
+          ${((isAccepted || isOnWay) && o.source === 'customer') ? `<button class="btn btn-sm btn-primary btn-block" style="margin-top:6px;" onclick="showMap('${o.restaurant}','${o.destination}')">🗺️ الخريطة</button>` : ''}${releaseBtn}`;
       } else if (mode === 'status' || o.status === 'بانتظار موافقة المطعم') {
         actions = `
           ${restPhoneActions}
