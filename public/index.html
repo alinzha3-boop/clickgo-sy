@@ -3093,10 +3093,11 @@
     /* === V26 DESKTOP HIGH-CONTRAST OVERRIDE (DARK & LIGHT/IVORY) === */
     .cap-prepaid-box {
       margin-top: 8px;
-      padding: 8px 10px;
+      padding: 10px 12px;
       border-radius: 10px;
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: #ECFDF5;
+      border: 2px solid #059669;
+      color: #0F172A;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -3104,25 +3105,31 @@
       flex-wrap: wrap;
     }
     .cap-prepaid-box.is-blocked {
-      background: rgba(239, 68, 68, 0.20);
-      border-color: rgba(248, 113, 113, 0.65);
+      background: #FEF2F2 !important;
+      border: 2px solid #DC2626 !important;
+      color: #0F172A !important;
+    }
+    .cap-prepaid-box.is-blocked div,
+    .cap-prepaid-box.is-blocked span {
+      color: #0F172A !important;
+      opacity: 1 !important;
     }
     .cap-prepaid-val {
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
-      color: #6EE7B7;
+      color: #065F46;
       line-height: 1.2;
     }
     .cap-prepaid-box.is-blocked .cap-prepaid-val {
-      color: #FCA5A5;
+      color: #0F172A !important;
     }
     .cap-prepaid-alert {
       width: 100%;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: #FECACA;
-      line-height: 1.45;
-      margin-top: 2px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #000000 !important;
+      line-height: 1.5;
+      margin-top: 4px;
     }
     .v26-ledger-table {
       width: 100%;
