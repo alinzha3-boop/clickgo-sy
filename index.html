@@ -3088,7 +3088,301 @@
     }
 
 
-</style>
+
+    /* === V26 DESKTOP HIGH-CONTRAST OVERRIDE (DARK & LIGHT/IVORY) === */
+    .cap-prepaid-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cap-prepaid-box.is-blocked {
+      background: rgba(239, 68, 68, 0.20);
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+    .cap-prepaid-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: #6EE7B7;
+      line-height: 1.2;
+    }
+    .cap-prepaid-box.is-blocked .cap-prepaid-val {
+      color: #FCA5A5;
+    }
+    .cap-prepaid-alert {
+      width: 100%;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #FECACA;
+      line-height: 1.45;
+      margin-top: 2px;
+    }
+    .v26-ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    .v26-ledger-table th,
+    .v26-ledger-table td {
+      padding: 7px 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+      text-align: right;
+      vertical-align: top;
+    }
+    .v26-ledger-table th {
+      font-weight: 800;
+      font-size: 11.5px;
+      opacity: 0.9;
+    }
+
+    @media screen and (min-width: 961px) {
+      /* --- Dark Mode (default body.admin-wide) --- */
+      body.admin-wide {
+        --st-text: #F8FAFC !important;
+        --st-text-dim: #E2E8F0 !important;
+        --st-text-muted: #94A3B8 !important;
+        --muted: #CBD5E1 !important;
+        color: #F8FAFC !important;
+        background:
+          linear-gradient(135deg, rgba(6, 11, 20, 0.91) 0%, rgba(8, 18, 32, 0.89) 50%, rgba(6, 11, 20, 0.93) 100%),
+          var(--st-bg-photo) center center / cover no-repeat fixed !important;
+      }
+      body.admin-wide .st-sidebar {
+        background: rgba(11, 18, 32, 0.97) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+        border-left: 1px solid rgba(148, 163, 184, 0.26) !important;
+        box-shadow: -4px 0 24px rgba(0, 0, 0, 0.45) !important;
+      }
+      body.admin-wide .st-topbar {
+        background: rgba(11, 18, 32, 0.96) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.26) !important;
+      }
+      body.admin-wide .st-kpi,
+      body.admin-wide .st-panel,
+      body.admin-wide .st-ready-card,
+      body.admin-wide .card,
+      body.admin-wide .entity-card,
+      body.admin-wide .filter-panel,
+      body.admin-wide .st-hero-banner-card {
+        background: rgba(15, 23, 42, 0.95) !important;
+        backdrop-filter: blur(8px) !important;
+        -webkit-backdrop-filter: blur(8px) !important;
+        border: 1px solid rgba(148, 163, 184, 0.28) !important;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28) !important;
+        color: #F8FAFC !important;
+      }
+      body.admin-wide .st-hero-banner-card h1,
+      body.admin-wide .st-hero-banner-card p,
+      body.admin-wide .st-group-btn,
+      body.admin-wide .st-nav-item,
+      body.admin-wide .st-kpi-val,
+      body.admin-wide .st-kpi-label,
+      body.admin-wide .entity-meta b,
+      body.admin-wide .entity-meta span {
+        text-shadow: none !important;
+      }
+      body.admin-wide .st-nav-item {
+        background: rgba(30, 41, 59, 0.55) !important;
+        border: 1px solid rgba(148, 163, 184, 0.16) !important;
+        color: #E2E8F0 !important;
+      }
+      body.admin-wide .st-nav-item:hover {
+        background: rgba(51, 65, 85, 0.85) !important;
+        color: #FFFFFF !important;
+      }
+      body.admin-wide .st-nav-item.active {
+        background: rgba(16, 185, 129, 0.22) !important;
+        border-color: rgba(52, 211, 153, 0.55) !important;
+        color: #ECFDF5 !important;
+      }
+      body.admin-wide .st-icon-btn,
+      body.admin-wide .st-cmd-trigger,
+      body.admin-wide .chip,
+      body.admin-wide .tab-btn,
+      body.admin-wide .btn-outline,
+      body.admin-wide .btn-soft {
+        background: rgba(30, 41, 59, 0.90) !important;
+        border: 1px solid rgba(148, 163, 184, 0.34) !important;
+        color: #F8FAFC !important;
+        text-shadow: none !important;
+      }
+      body.admin-wide .chip.active,
+      body.admin-wide .tab-btn.active {
+        background: #10B981 !important;
+        border-color: #34D399 !important;
+        color: #06281E !important;
+        font-weight: 800 !important;
+      }
+      body.admin-wide input,
+      body.admin-wide select,
+      body.admin-wide textarea {
+        background: #0F172A !important;
+        color: #F8FAFC !important;
+        border: 1px solid rgba(148, 163, 184, 0.42) !important;
+      }
+      body.admin-wide input::placeholder,
+      body.admin-wide textarea::placeholder {
+        color: #94A3B8 !important;
+      }
+      body.admin-wide .entity-meta span,
+      body.admin-wide .st-kpi-label,
+      body.admin-wide small {
+        color: #CBD5E1 !important;
+      }
+      body.admin-wide .st-drawer {
+        background: #0F172A !important;
+        color: #F8FAFC !important;
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
+      }
+
+      /* --- Light / Ivory Mode (body.admin-wide.studio-ivory) --- */
+      body.admin-wide.studio-ivory {
+        --st-text: #0F172A !important;
+        --st-text-dim: #1E293B !important;
+        --st-text-muted: #475569 !important;
+        --muted: #475569 !important;
+        color: #0F172A !important;
+        background:
+          linear-gradient(135deg, rgba(241, 245, 249, 0.94) 0%, rgba(248, 250, 252, 0.92) 50%, rgba(226, 232, 240, 0.95) 100%),
+          var(--st-bg-photo) center center / cover no-repeat fixed !important;
+      }
+      body.admin-wide.studio-ivory .st-sidebar {
+        background: rgba(255, 255, 255, 0.98) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
+        border-left: 1px solid rgba(15, 23, 42, 0.14) !important;
+        box-shadow: -4px 0 20px rgba(15, 23, 42, 0.08) !important;
+        color: #0F172A !important;
+      }
+      body.admin-wide.studio-ivory .st-topbar {
+        background: rgba(255, 255, 255, 0.97) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.14) !important;
+        color: #0F172A !important;
+      }
+      body.admin-wide.studio-ivory .st-kpi,
+      body.admin-wide.studio-ivory .st-panel,
+      body.admin-wide.studio-ivory .st-ready-card,
+      body.admin-wide.studio-ivory .card,
+      body.admin-wide.studio-ivory .entity-card,
+      body.admin-wide.studio-ivory .filter-panel,
+      body.admin-wide.studio-ivory .st-hero-banner-card {
+        background: rgba(255, 255, 255, 0.98) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border: 1px solid rgba(15, 23, 42, 0.15) !important;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06) !important;
+        color: #0F172A !important;
+      }
+      body.admin-wide.studio-ivory .st-hero-banner-card h1,
+      body.admin-wide.studio-ivory .st-hero-banner-card p,
+      body.admin-wide.studio-ivory .st-group-btn,
+      body.admin-wide.studio-ivory .st-nav-item,
+      body.admin-wide.studio-ivory .st-kpi-val,
+      body.admin-wide.studio-ivory .st-kpi-label,
+      body.admin-wide.studio-ivory .entity-meta b,
+      body.admin-wide.studio-ivory .entity-meta span {
+        color: #0F172A !important;
+        text-shadow: none !important;
+      }
+      body.admin-wide.studio-ivory .st-group-btn {
+        color: #334155 !important;
+      }
+      body.admin-wide.studio-ivory .st-nav-item {
+        background: #F8FAFC !important;
+        border: 1px solid rgba(15, 23, 42, 0.10) !important;
+        color: #1E293B !important;
+      }
+      body.admin-wide.studio-ivory .st-nav-item:hover {
+        background: #E2E8F0 !important;
+        color: #0F172A !important;
+      }
+      body.admin-wide.studio-ivory .st-nav-item.active {
+        background: #D1FAE5 !important;
+        border-color: #10B981 !important;
+        color: #065F46 !important;
+        font-weight: 800 !important;
+      }
+      body.admin-wide.studio-ivory .st-icon-btn,
+      body.admin-wide.studio-ivory .st-cmd-trigger,
+      body.admin-wide.studio-ivory .chip,
+      body.admin-wide.studio-ivory .tab-btn,
+      body.admin-wide.studio-ivory .btn-outline,
+      body.admin-wide.studio-ivory .btn-soft {
+        background: #F1F5F9 !important;
+        border: 1px solid rgba(15, 23, 42, 0.22) !important;
+        color: #0F172A !important;
+        text-shadow: none !important;
+      }
+      body.admin-wide.studio-ivory .st-icon-btn:hover,
+      body.admin-wide.studio-ivory .st-cmd-trigger:hover,
+      body.admin-wide.studio-ivory .chip:hover,
+      body.admin-wide.studio-ivory .btn-outline:hover {
+        background: #E2E8F0 !important;
+      }
+      body.admin-wide.studio-ivory .chip.active,
+      body.admin-wide.studio-ivory .tab-btn.active {
+        background: #065F46 !important;
+        border-color: #065F46 !important;
+        color: #FFFFFF !important;
+        font-weight: 800 !important;
+      }
+      body.admin-wide.studio-ivory input,
+      body.admin-wide.studio-ivory select,
+      body.admin-wide.studio-ivory textarea {
+        background: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid rgba(15, 23, 42, 0.28) !important;
+      }
+      body.admin-wide.studio-ivory input::placeholder,
+      body.admin-wide.studio-ivory textarea::placeholder {
+        color: #64748B !important;
+      }
+      body.admin-wide.studio-ivory .entity-meta span,
+      body.admin-wide.studio-ivory .st-kpi-label,
+      body.admin-wide.studio-ivory small {
+        color: #475569 !important;
+      }
+      body.admin-wide.studio-ivory .st-drawer {
+        background: #FFFFFF !important;
+        color: #0F172A !important;
+        border: 1px solid rgba(15, 23, 42, 0.20) !important;
+      }
+      body.admin-wide.studio-ivory .st-brand-logout {
+        background: #FEE2E2 !important;
+        border-color: #EF4444 !important;
+        color: #991B1B !important;
+      }
+      body.admin-wide.studio-ivory .mini-pill.mp-info {
+        background: #DBEAFE !important;
+        color: #1E3A8A !important;
+      }
+      body.admin-wide.studio-ivory .mini-pill.mp-ok {
+        background: #D1FAE5 !important;
+        color: #065F46 !important;
+      }
+      body.admin-wide.studio-ivory .mini-pill.mp-warn {
+        background: #FEF3C7 !important;
+        color: #92400E !important;
+      }
+      body.admin-wide.studio-ivory .mini-pill.mp-bad {
+        background: #FEE2E2 !important;
+        color: #991B1B !important;
+      }
+    }
+
+  </style>
 <script>
 /* Click & Go PWA Bridge (V24) — يعمل تلقائياً فقط خارج Google Apps Script */
 (function () {
@@ -3404,6 +3698,14 @@
               <button type="button" id="capGpsStatus" class="cap-gps-pill" title="حالة الموقع المباشر GPS" onclick="sendCaptainGpsOnce_(true)"><span class="gps-dot"></span><span id="capGpsText">GPS...</span></button>
               <button type="button" class="cap-copy-sham" onclick="copyShamCash()">نسخ شام كاش</button>
             </div>
+          </div>
+          <div id="capPrepaidBox" class="cap-prepaid-box hidden">
+            <div>
+              <div style="font-size:11px; opacity:0.88;">💳 نظام الدفع المسبق • رصيدك الحالي</div>
+              <div id="capPrepaidVal" class="cap-prepaid-val">0 ل.س</div>
+            </div>
+            <div id="capPrepaidMeta" style="font-size:11px; opacity:0.9; font-weight:700;"></div>
+            <div id="capPrepaidAlert" class="cap-prepaid-alert hidden"></div>
           </div>
           <div id="capAvailBar">
             <span class="cap-avail-label">حالتي:</span>
@@ -4470,8 +4772,40 @@
 
 
     function renderCaptain(data) {
-      document.getElementById('capWeeklyDue').textContent = data.weeklyStats.amountDue;
-      document.getElementById('capWeeklyMeta').textContent = `• ${data.weeklyStats.ordersCount} طلب (${data.weeklyStats.deliveryTotal})`;
+      const capInfo_ = (data && data.captain) ? data.captain : (STATE.user || {});
+      const isPrepaidCap_ = (capInfo_.billingMode || (STATE.user && STATE.user.billingMode) || 'آجل') === 'مسبق';
+      const capBal_ = (capInfo_.balance !== undefined) ? Number(capInfo_.balance || 0) : Number((STATE.user && STATE.user.balance) || 0);
+      const capMinBal_ = (capInfo_.minBalance !== undefined) ? Number(capInfo_.minBalance || 0) : Number((STATE.user && STATE.user.minBalance) || 0);
+      const capBlocked_ = isPrepaidCap_ && (capInfo_.isBalanceBlocked === true || capBal_ <= capMinBal_);
+      const weekLabelEl_ = document.querySelector('#captainView .cap-week-label');
+      if (weekLabelEl_) weekLabelEl_.textContent = isPrepaidCap_ ? 'إجمالي الأسبوع (مسبق)' : 'عداد الأسبوع (آجل)';
+      document.getElementById('capWeeklyDue').textContent = isPrepaidCap_ ? (data.weeklyStats.deliveryTotal || 0) : data.weeklyStats.amountDue;
+      document.getElementById('capWeeklyMeta').textContent = isPrepaidCap_
+        ? `• ${data.weeklyStats.ordersCount} طلب مسلّم`
+        : `• ${data.weeklyStats.ordersCount} طلب (${data.weeklyStats.deliveryTotal})`;
+      const prepaidBox_ = document.getElementById('capPrepaidBox');
+      if (prepaidBox_) {
+        if (isPrepaidCap_) {
+          prepaidBox_.classList.remove('hidden');
+          prepaidBox_.classList.toggle('is-blocked', capBlocked_);
+          const balValEl_ = document.getElementById('capPrepaidVal');
+          if (balValEl_) balValEl_.textContent = capBal_ + ' ل.س جديدة';
+          const metaEl_ = document.getElementById('capPrepaidMeta');
+          if (metaEl_) metaEl_.textContent = 'حد الإيقاف: ' + capMinBal_;
+          const alertEl_ = document.getElementById('capPrepaidAlert');
+          if (alertEl_) {
+            if (capBlocked_) {
+              alertEl_.classList.remove('hidden');
+              alertEl_.textContent = '⛔ رصيدك منتهي — لن تتمكن من قبول طلبات جديدة حتى تعبئة الرصيد لدى الإدارة.';
+            } else {
+              alertEl_.classList.add('hidden');
+              alertEl_.textContent = '';
+            }
+          }
+        } else {
+          prepaidBox_.classList.add('hidden');
+        }
+      }
       if (data.captain && data.captain.availability) {
         syncCaptainAvailUI_(data.captain.availability);
       } else {
@@ -5910,6 +6244,8 @@
             ${chip('OFF', `غير نشط (${caps.filter(c=>c.status!=='نشط').length})`)}
             ${chip('NO_PIN', `بدون PIN (${caps.filter(c=>c.hasPin===false).length})`)}
             ${chip('NO_TG', `بدون تيليغرام (${caps.filter(c=>!c.chatId).length})`)}
+            ${chip('PREPAID', `💳 مسبق (${caps.filter(c=>c.billingMode==='مسبق').length})`)}
+            ${chip('BAL_BLOCKED', `⛔ رصيد منتهي (${caps.filter(c=>c.billingMode==='مسبق' && c.isBalanceBlocked).length})`)}
           </div>
         </div>
         <div id="adminCaptainsFilteredGrid" class="admin-entity-grid"></div>
@@ -5926,6 +6262,8 @@
         if (ADMIN_FILTERS.capFilter === 'OFF' && c.status === 'نشط') return false;
         if (ADMIN_FILTERS.capFilter === 'NO_PIN' && c.hasPin !== false) return false;
         if (ADMIN_FILTERS.capFilter === 'NO_TG' && c.chatId) return false;
+        if (ADMIN_FILTERS.capFilter === 'PREPAID' && c.billingMode !== 'مسبق') return false;
+        if (ADMIN_FILTERS.capFilter === 'BAL_BLOCKED' && !(c.billingMode === 'مسبق' && c.isBalanceBlocked)) return false;
         if (q) {
           const hay = [c.code, c.name, c.phone, c.vehicle, c.telegramHandle].join(' ').toLowerCase();
           if (hay.indexOf(q) === -1) return false;
@@ -5953,16 +6291,21 @@
               <span class="mini-pill ${hasPin ? 'mp-ok' : 'mp-bad'}">${hasPin ? '🔐 PIN مضبوط' : '⚠️ بدون PIN'}</span>
               <span class="mini-pill ${c.chatId ? 'mp-ok' : 'mp-warn'}">${c.chatId ? '📲 تيليغرام ✓' : '📲 غير مربوط'}</span>
               <span class="mini-pill mp-info">النسبة: ${Math.round((c.rate||0)*100)}%</span>
+              <span class="mini-pill ${c.billingMode === 'مسبق' ? (c.isBalanceBlocked ? 'mp-bad' : 'mp-ok') : 'mp-warn'}">${c.billingMode === 'مسبق' ? (c.isBalanceBlocked ? '⛔ مسبق • منتهي' : '💳 مسبق') : '🗓 آجل (الخميس)'}</span>
             </div>
             <div class="entity-meta">
               <div><span>الهاتف</span><b>${escPrintHtml_(c.phone || '-')}</b></div>
               <div><span>طلبات اليوم</span><b>${c.dailyOrders || 0}</b></div>
               <div><span>توصيل اليوم</span><b>${c.dailyDeliveryTotal || 0}</b></div>
-              <div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null) ? c.companyFee : Math.round((c.dailyDeliveryTotal || 0) * (c.rate || 0) * 100) / 100}</b></div>
+              ${c.billingMode === 'مسبق'
+                ? `<div><span>الرصيد الحالي</span><b style="color:${c.isBalanceBlocked ? '#EF4444' : '#10B981'};">${Number(c.balance || 0)} ل.س</b></div>`
+                : `<div><span>المستحق للشركة</span><b style="color:var(--orange);">${(c.companyFee !== undefined && c.companyFee !== null) ? c.companyFee : Math.round((c.dailyDeliveryTotal || 0) * (c.rate || 0) * 100) / 100}</b></div>`}
             </div>
             <div class="entity-actions">
               <button class="btn btn-sm btn-outline" onclick="focusCaptainOnMap('${escPrintHtml_(c.code)}')">📍 الموقع</button>
               <button class="btn btn-sm btn-outline" onclick="openEditCaptainModal('${escPrintHtml_(c.code)}')">✏️ تعديل البيانات</button>
+              <button class="btn btn-sm btn-green" onclick="openTopUpCaptainModal('${escPrintHtml_(c.code)}')">💳 شحن رصيد</button>
+              <button class="btn btn-sm btn-soft" onclick="openCaptainLedgerModal('${escPrintHtml_(c.code)}')">📜 سجل الرصيد</button>
               <button class="btn btn-sm btn-primary" onclick="adminResetCapPin('${escPrintHtml_(c.code)}')">🔐 توليد PIN جديد</button>
               ${waDigits ? `<a class="btn btn-sm btn-green" target="_blank" href="https://wa.me/963${waDigits}">💬 واتساب</a>` : `<button class="btn btn-sm btn-soft" disabled>لا يوجد هاتف</button>`}
               ${waDigits ? `<a class="btn btn-sm btn-soft" href="tel:${escPrintHtml_(c.phone)}">📞 اتصال</a>` : `<button class="btn btn-sm btn-soft" disabled>—</button>`}
@@ -6410,6 +6753,13 @@
             <input id="editCapVehicle" value="${escPrintHtml_(c.vehicle || '')}">
             <label>نسبة عمولة الشركة (%)</label>
             <input id="editCapRate" type="number" step="1" min="0" max="100" value="${Math.round((c.rate||0)*100)}">
+            <label>نظام المحاسبة</label>
+            <select id="editCapBillingMode">
+              <option value="آجل" ${c.billingMode!=='مسبق'?'selected':''}>آجل — تسوية الخميس الأسبوعية</option>
+              <option value="مسبق" ${c.billingMode==='مسبق'?'selected':''}>مسبق — خصم العمولة من الرصيد</option>
+            </select>
+            <label>حد الإيقاف (ل.س جديدة — للدفع المسبق فقط)</label>
+            <input id="editCapMinBalance" type="number" step="1" value="${Number(c.minBalance || 0)}">
             <div class="grid-2" style="margin-top:8px;">
               <button class="btn btn-primary" onclick="saveEditCaptain('${escPrintHtml_(c.code)}')">💾 حفظ التعديلات</button>
               <button class="btn btn-outline" onclick="closeAdminModal()">إلغاء</button>
@@ -6426,14 +6776,146 @@
         vehicle: document.getElementById('editCapVehicle').value.trim(),
         rate: document.getElementById('editCapRate').value.trim()
       };
+      const billingEl = document.getElementById('editCapBillingMode');
+      const minBalEl = document.getElementById('editCapMinBalance');
+      const billingMode = billingEl ? billingEl.value : 'آجل';
+      const minBalance = minBalEl ? Number(minBalEl.value || 0) : 0;
+
       google.script.run.withSuccessHandler(res => {
         if (res && res.ok) {
-          closeAdminModal();
-          loadData();
+          google.script.run.withSuccessHandler(bRes => {
+            if (!bRes || !bRes.ok) {
+              alert((bRes && bRes.msg) || 'تم حفظ البيانات لكن تعذر تحديث نظام المحاسبة.');
+            }
+            closeAdminModal();
+            loadData();
+          }).withFailureHandler(err => {
+            alert('تم حفظ البيانات لكن حدث خطأ بتحديث نظام المحاسبة: ' + (err && err.message ? err.message : err));
+            closeAdminModal();
+            loadData();
+          }).adminSetCaptainBillingMode(code, billingMode, minBalance);
         } else {
           alert((res && res.msg) || 'تعذر حفظ التعديلات.');
         }
       }).adminUpdateCaptain(code, updates);
+    }
+
+    function openTopUpCaptainModal(code) {
+      const c = ((STATE.adminData && STATE.adminData.captains) || []).find(x => x.code === code);
+      if (!c) return;
+      const root = document.getElementById('adminEditModalRoot');
+      root.classList.remove('hidden');
+      root.innerHTML = `
+        <div class="st-drawer-backdrop" onclick="if(event.target===this) closeAdminModal()">
+          <div class="st-drawer">
+            <div class="st-drawer-head">
+              <h3>💳 شحن / تعديل رصيد: ${escPrintHtml_(c.name)} (${escPrintHtml_(c.code)})</h3>
+              <button class="modal-close" onclick="closeAdminModal()">×</button>
+            </div>
+            <div style="font-size:12.5px; margin-bottom:10px; line-height:1.5;">
+              النظام الحالي: <b>${escPrintHtml_(c.billingMode || 'آجل')}</b> •
+              الرصيد الحالي: <b>${Number(c.balance || 0)} ل.س جديدة</b>
+              ${c.billingMode !== 'مسبق' ? '<div style="color:#F59E0B; font-size:11.5px; margin-top:4px;">ملاحظة: لتفعيل الخصم التلقائي من الرصيد، بدّل نظام المحاسبة إلى "مسبق" من تعديل البيانات.</div>' : ''}
+            </div>
+            <label>المبلغ بالليرة الجديدة (موجب للشحن، سالب للخصم/التصحيح)</label>
+            <input id="topUpCapAmount" type="number" step="1" placeholder="مثال: 500">
+            <label>ملاحظة (مثلاً: تحويل شام كاش / كاش)</label>
+            <input id="topUpCapNote" type="text" placeholder="تحويل شام كاش">
+            <div class="grid-2" style="margin-top:10px;">
+              <button id="topUpCapSubmitBtn" class="btn btn-green" onclick="submitTopUpCaptain('${escPrintHtml_(c.code)}')">✅ تأكيد الرصيد</button>
+              <button class="btn btn-outline" onclick="closeAdminModal()">إلغاء</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function submitTopUpCaptain(code) {
+      const amtEl = document.getElementById('topUpCapAmount');
+      const noteEl = document.getElementById('topUpCapNote');
+      const btn = document.getElementById('topUpCapSubmitBtn');
+      const amount = Number(amtEl ? amtEl.value : 0);
+      const note = (noteEl ? noteEl.value : '').trim();
+      if (!amount || isNaN(amount)) {
+        return alert('أدخل مبلغاً صحيحاً (غير صفر).');
+      }
+      const actor = (STATE.user && STATE.user.name) ? STATE.user.name : 'المشرف';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ الحفظ...'; }
+      google.script.run.withSuccessHandler(res => {
+        if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد الرصيد'; }
+        if (res && res.ok) {
+          alert(`تم تحديث الرصيد بنجاح!
+قبل: ${res.balanceBefore}
+بعد: ${res.balanceAfter} ل.س جديدة`);
+          closeAdminModal();
+          loadData();
+        } else {
+          alert((res && res.msg) || 'تعذر تحديث الرصيد.');
+        }
+      }).withFailureHandler(err => {
+        if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد الرصيد'; }
+        alert('حدث خطأ أثناء تحديث الرصيد: ' + (err && err.message ? err.message : err));
+      }).adminTopUpCaptainBalance(code, amount, note, actor);
+    }
+
+    function openCaptainLedgerModal(code) {
+      const c = ((STATE.adminData && STATE.adminData.captains) || []).find(x => x.code === code);
+      if (!c) return;
+      const root = document.getElementById('adminEditModalRoot');
+      root.classList.remove('hidden');
+      root.innerHTML = `
+        <div class="st-drawer-backdrop" onclick="if(event.target===this) closeAdminModal()">
+          <div class="st-drawer" style="max-width:680px;">
+            <div class="st-drawer-head">
+              <h3>📜 سجل حركات الرصيد: ${escPrintHtml_(c.name)} (${escPrintHtml_(c.code)})</h3>
+              <button class="modal-close" onclick="closeAdminModal()">×</button>
+            </div>
+            <div id="capLedgerBody" style="font-size:12.5px; padding:12px 0;">⏳ جارٍ تحميل السجل...</div>
+            <div style="margin-top:10px; text-align:left;">
+              <button class="btn btn-outline" onclick="closeAdminModal()">إغلاق</button>
+            </div>
+          </div>
+        </div>`;
+      google.script.run.withSuccessHandler(res => {
+        const body = document.getElementById('capLedgerBody');
+        if (!body) return;
+        if (!res || !res.ok) {
+          body.innerHTML = '<div style="color:#EF4444;">' + escPrintHtml_((res && res.msg) || 'تعذر جلب السجل.') + '</div>';
+          return;
+        }
+        const rows = res.items || [];
+        if (!rows.length) {
+          body.innerHTML = '<div style="opacity:0.8;">لا توجد حركات رصيد مسجلة لهذا الكابتن بعد.</div>';
+          return;
+        }
+        body.innerHTML = `
+          <div style="overflow-x:auto;">
+            <table class="v26-ledger-table">
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>النوع</th>
+                  <th>المبلغ</th>
+                  <th>قبل ← بعد</th>
+                  <th>الطلب / ملاحظة</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(r => `
+                  <tr>
+                    <td>${escPrintHtml_(r.timestamp || '')}</td>
+                    <td>${escPrintHtml_(r.type || '')}</td>
+                    <td style="font-weight:800; color:${Number(r.amount || 0) >= 0 ? '#10B981' : '#EF4444'};">${Number(r.amount || 0) >= 0 ? '+' : ''}${Number(r.amount || 0)}</td>
+                    <td>${Number(r.balanceBefore || 0)} ← <b>${Number(r.balanceAfter || 0)}</b></td>
+                    <td>${escPrintHtml_([r.orderId ? ('#' + r.orderId) : '', r.note].filter(Boolean).join(' • ') || '-')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>`;
+      }).withFailureHandler(err => {
+        const body = document.getElementById('capLedgerBody');
+        if (body) body.innerHTML = '<div style="color:#EF4444;">خطأ في التحميل: ' + escPrintHtml_(err && err.message ? err.message : err) + '</div>';
+      }).adminGetCaptainBalanceLedger(code, 50);
     }
 
 
