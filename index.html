@@ -6846,7 +6846,7 @@
               <option value="مسبق" ${c.billingMode==='مسبق'?'selected':''}>مسبق — خصم العمولة من الرصيد</option>
             </select>
             <label>حد الإيقاف الصارم (ل.س جديدة — للدفع المسبق، الافتراضي 10)</label>
-            <input id="editCapMinBalance" type="number" step="1" value="${(c.minBalance !== undefined && c.minBalance !== null && c.minBalance !== '') ? Number(c.minBalance) : 10}">
+            <input id="editCapMinBalance" type="text" inputmode="decimal" autocomplete="off" value="${(c.minBalance !== undefined && c.minBalance !== null && c.minBalance !== '') ? Number(c.minBalance) : 10}">
             <div class="grid-2" style="margin-top:8px;">
               <button class="btn btn-primary" onclick="saveEditCaptain('${escPrintHtml_(c.code)}')">💾 حفظ التعديلات</button>
               <button class="btn btn-outline" onclick="closeAdminModal()">إلغاء</button>
@@ -6866,7 +6866,7 @@
       const billingEl = document.getElementById('editCapBillingMode');
       const minBalEl = document.getElementById('editCapMinBalance');
       const billingMode = billingEl ? billingEl.value : 'آجل';
-      const minBalance = minBalEl ? Number(minBalEl.value || 0) : 0;
+      const minBalance = minBalEl ? (normalizeNumericText_(minBalEl.value) === '' ? 10 : Number(normalizeNumericText_(minBalEl.value))) : 10;
 
       google.script.run.withSuccessHandler(res => {
         if (res && res.ok) {
@@ -6887,59 +6887,133 @@
       }).adminUpdateCaptain(code, updates);
     }
 
+    function setTopUpMode_(mode) {
+      window._cngTopUpMode = (mode === 'withdraw') ? 'withdraw' : 'add';
+      const addBtn = document.getElementById('topUpModeAddBtn');
+      const wdBtn = document.getElementById('topUpModeWithdrawBtn');
+      const subBtn = document.getElementById('topUpCapSubmitBtn');
+      const swWrap = document.getElementById('topUpAutoSwitchWrap');
+      const noteEl = document.getElementById('topUpCapNote');
+      const isWd = window._cngTopUpMode === 'withdraw';
+      if (addBtn) { addBtn.className = isWd ? 'btn btn-sm btn-outline' : 'btn btn-sm btn-green'; }
+      if (wdBtn) { wdBtn.className = isWd ? 'btn btn-sm btn-red' : 'btn btn-sm btn-outline'; }
+      if (subBtn) {
+        subBtn.className = isWd ? 'btn btn-red' : 'btn btn-green';
+        subBtn.textContent = isWd ? '➖ تأكيد سحب الرصيد' : '✅ تأكيد شحن الرصيد';
+      }
+      if (swWrap) swWrap.style.display = isWd ? 'none' : 'flex';
+      if (noteEl && !noteEl.value.trim()) {
+        noteEl.placeholder = isWd ? 'سحب رصيد للكابتن (شام كاش / كاش)' : 'تحويل شام كاش / كاش';
+      }
+    }
+
+    function normalizeNumericText_(raw) {
+      return String(raw || '')
+        .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+        .replace(/[,،\s]/g, '')
+        .replace('٫', '.');
+    }
+
     function openTopUpCaptainModal(code) {
       const c = ((STATE.adminData && STATE.adminData.captains) || []).find(x => x.code === code);
       if (!c) return;
+      window._cngTopUpMode = 'add';
+      const curBal = Number(c.balance || 0);
+      const isPrepaid = c.billingMode === 'مسبق';
       const root = document.getElementById('adminEditModalRoot');
       root.classList.remove('hidden');
       root.innerHTML = `
         <div class="st-drawer-backdrop" onclick="if(event.target===this) closeAdminModal()">
           <div class="st-drawer">
             <div class="st-drawer-head">
-              <h3>💳 شحن / تعديل رصيد: ${escPrintHtml_(c.name)} (${escPrintHtml_(c.code)})</h3>
+              <h3>💳 رصيد الكابتن: ${escPrintHtml_(c.name)} (${escPrintHtml_(c.code)})</h3>
               <button class="modal-close" onclick="closeAdminModal()">×</button>
             </div>
             <div style="font-size:12.5px; margin-bottom:10px; line-height:1.5;">
               النظام الحالي: <b>${escPrintHtml_(c.billingMode || 'آجل')}</b> •
-              الرصيد الحالي: <b>${Number(c.balance || 0)} ل.س جديدة</b>
-              ${c.billingMode !== 'مسبق' ? '<div style="color:#F59E0B; font-size:11.5px; margin-top:4px;">ملاحظة: لتفعيل الخصم التلقائي من الرصيد، بدّل نظام المحاسبة إلى "مسبق" من تعديل البيانات.</div>' : ''}
+              الرصيد الحالي: <b>${curBal} ل.س جديدة</b>
             </div>
-            <label>المبلغ بالليرة الجديدة (موجب للشحن، سالب للخصم/التصحيح)</label>
-            <input id="topUpCapAmount" type="number" step="1" placeholder="مثال: 500">
+            <div class="grid-2" style="margin-bottom:10px;">
+              <button type="button" id="topUpModeAddBtn" class="btn btn-sm btn-green" onclick="setTopUpMode_('add')">➕ شحن رصيد (إضافة)</button>
+              <button type="button" id="topUpModeWithdrawBtn" class="btn btn-sm btn-outline" onclick="setTopUpMode_('withdraw')">➖ سحب / خصم رصيد</button>
+            </div>
+            <label>المبلغ بالليرة الجديدة (اكتب الرقم يدوياً — يقبل الأرقام العربية أو الإنكليزية)</label>
+            <input id="topUpCapAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="مثال: 500" style="font-size:16px; font-weight:800; text-align:center;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 10px;">
+              <button type="button" class="chip" onclick="document.getElementById('topUpCapAmount').value='100'">100</button>
+              <button type="button" class="chip" onclick="document.getElementById('topUpCapAmount').value='200'">200</button>
+              <button type="button" class="chip" onclick="document.getElementById('topUpCapAmount').value='500'">500</button>
+              <button type="button" class="chip" onclick="document.getElementById('topUpCapAmount').value='1000'">1000</button>
+              ${curBal > 0 ? `<button type="button" class="chip" onclick="setTopUpMode_('withdraw'); document.getElementById('topUpCapAmount').value='${curBal}'">سحب الكل (${curBal})</button>` : ''}
+            </div>
+            <label id="topUpAutoSwitchWrap" style="display:${isPrepaid ? 'none' : 'flex'}; align-items:center; gap:8px; font-size:12px; margin-bottom:10px; cursor:pointer;">
+              <input id="topUpAutoSwitchPrepaid" type="checkbox" checked style="width:auto; margin:0;">
+              <span>تحويل الكابتن تلقائياً إلى نظام <b>«مسبق»</b> (تقدر ترجّعه لآجل بأي وقت من تعديل البيانات)</span>
+            </label>
             <label>ملاحظة (مثلاً: تحويل شام كاش / كاش)</label>
-            <input id="topUpCapNote" type="text" placeholder="تحويل شام كاش">
+            <input id="topUpCapNote" type="text" placeholder="تحويل شام كاش / كاش">
             <div class="grid-2" style="margin-top:10px;">
-              <button id="topUpCapSubmitBtn" class="btn btn-green" onclick="submitTopUpCaptain('${escPrintHtml_(c.code)}')">✅ تأكيد الرصيد</button>
+              <button id="topUpCapSubmitBtn" class="btn btn-green" onclick="submitTopUpCaptain('${escPrintHtml_(c.code)}')">✅ تأكيد شحن الرصيد</button>
               <button class="btn btn-outline" onclick="closeAdminModal()">إلغاء</button>
             </div>
           </div>
         </div>`;
+      setTimeout(() => {
+        const el = document.getElementById('topUpCapAmount');
+        if (el) el.focus();
+      }, 60);
     }
 
     function submitTopUpCaptain(code) {
       const amtEl = document.getElementById('topUpCapAmount');
       const noteEl = document.getElementById('topUpCapNote');
+      const swEl = document.getElementById('topUpAutoSwitchPrepaid');
       const btn = document.getElementById('topUpCapSubmitBtn');
-      const amount = Number(amtEl ? amtEl.value : 0);
-      const note = (noteEl ? noteEl.value : '').trim();
-      if (!amount || isNaN(amount)) {
-        return alert('أدخل مبلغاً صحيحاً (غير صفر).');
+      const isWd = window._cngTopUpMode === 'withdraw';
+      const cleaned = normalizeNumericText_(amtEl ? amtEl.value : '');
+      const rawNum = Number(cleaned);
+      if (!cleaned || isNaN(rawNum) || rawNum <= 0) {
+        return alert('أدخل مبلغاً صحيحاً أكبر من صفر.');
       }
+      const amount = isWd ? -Math.abs(rawNum) : Math.abs(rawNum);
+      const c = ((STATE.adminData && STATE.adminData.captains) || []).find(x => x.code === code);
+      const wasPrepaid = c && c.billingMode === 'مسبق';
+      const shouldSwitchPrepaid = !isWd && !wasPrepaid && Boolean(!swEl || swEl.checked);
+      const minBal = (c && c.minBalance !== undefined && c.minBalance !== null && c.minBalance !== '') ? Number(c.minBalance) : 10;
+
+      const defaultNote = isWd ? 'سحب رصيد للكابتن' : '';
+      const note = (noteEl ? noteEl.value : '').trim() || defaultNote;
       const actor = (STATE.user && STATE.user.name) ? STATE.user.name : 'المشرف';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ الحفظ...'; }
+
       google.script.run.withSuccessHandler(res => {
-        if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد الرصيد'; }
         if (res && res.ok) {
-          alert(`تم تحديث الرصيد بنجاح!
-قبل: ${res.balanceBefore}
-بعد: ${res.balanceAfter} ل.س جديدة`);
-          closeAdminModal();
-          loadData();
+          if (shouldSwitchPrepaid) {
+            google.script.run.withSuccessHandler(bRes => {
+              if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد شحن الرصيد'; }
+              const extra = (bRes && bRes.ok) ? '\nوتم تحويل نظام الكابتن تلقائياً إلى «مسبق».' : '\n(ملاحظة: تعذر تحويل النظام تلقائياً إلى مسبق، يمكنك تحويله من تعديل البيانات)';
+              alert(`تم شحن الرصيد بنجاح!\nقبل: ${res.balanceBefore}\nبعد: ${res.balanceAfter} ل.س جديدة${extra}`);
+              closeAdminModal();
+              loadData();
+            }).withFailureHandler(() => {
+              if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد شحن الرصيد'; }
+              alert(`تم شحن الرصيد بنجاح!\nقبل: ${res.balanceBefore}\nبعد: ${res.balanceAfter} ل.س جديدة\n(ملاحظة: حوّله إلى مسبق من تعديل البيانات)`);
+              closeAdminModal();
+              loadData();
+            }).adminSetCaptainBillingMode(code, 'مسبق', minBal);
+          } else {
+            if (btn) { btn.disabled = false; btn.textContent = isWd ? '➖ تأكيد سحب الرصيد' : '✅ تأكيد شحن الرصيد'; }
+            alert(`${isWd ? 'تم سحب الرصيد بنجاح!' : 'تم شحن الرصيد بنجاح!'}\nقبل: ${res.balanceBefore}\nبعد: ${res.balanceAfter} ل.س جديدة`);
+            closeAdminModal();
+            loadData();
+          }
         } else {
+          if (btn) { btn.disabled = false; btn.textContent = isWd ? '➖ تأكيد سحب الرصيد' : '✅ تأكيد شحن الرصيد'; }
           alert((res && res.msg) || 'تعذر تحديث الرصيد.');
         }
       }).withFailureHandler(err => {
-        if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد الرصيد'; }
+        if (btn) { btn.disabled = false; btn.textContent = isWd ? '➖ تأكيد سحب الرصيد' : '✅ تأكيد شحن الرصيد'; }
         alert('حدث خطأ أثناء تحديث الرصيد: ' + (err && err.message ? err.message : err));
       }).adminTopUpCaptainBalance(code, amount, note, actor);
     }
