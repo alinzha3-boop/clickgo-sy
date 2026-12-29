@@ -4061,6 +4061,9 @@
           });
         }
         STATE.data = finalData;
+        if (finalData && Number(finalData.serverNow) > 0) {
+          STATE.serverOffsetMs = Number(finalData.serverNow) - Date.now();
+        }
         if (finalData && finalData.ordersVersion !== undefined) {
           STATE.lastOrdersVer = String(finalData.ordersVersion);
           STATE.lastFullSyncAt = Date.now();
@@ -7339,8 +7342,16 @@
         : o.status === 'قيد التوصيل' ? 'b-way'
         : o.status === 'ملغي' ? 'b-cancel'
         : 'b-done';
-      const elapsed = o.timestamp ? Math.floor((Date.now() - o.timestamp) / 60000) : 0;
-      const rem = Math.max(0, o.prepMinutes - elapsed);
+      const serverNowMs = Date.now() + (Number(STATE.serverOffsetMs) || 0);
+      const elapsed = o.timestamp ? Math.max(0, Math.floor((serverNowMs - Number(o.timestamp)) / 60000)) : 0;
+      const prepMin = Number(o.prepMinutes || 0);
+      const rem = Math.max(0, prepMin - elapsed);
+      const prepLabel = prepMin > 0
+        ? (rem > 0 ? `${rem} دقيقة` : 'جاهز / انتهى وقت التحضير')
+        : '—';
+      const prepAttr = (o.timestamp && prepMin > 0 && o.status !== 'تم التسليم' && o.status !== 'ملغي')
+        ? ` data-prep-ts="${Number(o.timestamp)}" data-prep-min="${prepMin}"`
+        : '';
       const rawPhone = normalizePhoneDigits(o.customerPhone);
       const waPhone = rawPhone ? ('963' + rawPhone.replace(/^0/, '')) : '';
       const waText = encodeURIComponent(`مرحباً، معك كابتن Click & Go بخصوص طلبك رقم #${o.id} من مطعم ${o.restaurant}`);
@@ -7550,11 +7561,32 @@
             📍 ${o.destination}<br>
             ${rawPhone && mode !== 'captain_avail' && mode !== 'captain_mine' ? `📞 الزبون: <b>${rawPhone}</b><br>` : ''}
             🚚 التوصيل: <b>${o.deliveryFee}</b> ${hasFeeAdj ? `<span style="color:#C2410C;">(المبدئي: ${o.initialDeliveryFee})</span>` : ''} | 💰 الطلب: <b>${o.orderValue}</b><br>
-            ⏱ التحضير المتبقي: <b>${rem} دقيقة</b> ${o.captain ? '• 🛵 ' + o.captain : ''}
+            ⏱ التحضير المتبقي: <b class="prep-countdown"${prepAttr} style="${(prepMin > 0 && rem === 0 && o.status !== 'تم التسليم' && o.status !== 'ملغي') ? 'color:#15803D;' : ''}">${prepLabel}</b> ${o.captain ? '• 🛵 ' + o.captain : ''}
             ${o.rating ? `<br>⭐ التقييم: <b>${o.rating}</b>` : ''}
           </div>
           ${feeAdjBanner}${acceptedCaptainBanner}${actions}
         </div>`;
+    }
+    // تحديث تلقائي للعد التنازلي لمدة التحضير اعتماداً على توقيت السيرفر
+    if (!window.__CG_PREP_TICK_STARTED__) {
+      window.__CG_PREP_TICK_STARTED__ = true;
+      setInterval(() => {
+        const nowSrv = Date.now() + (Number(STATE.serverOffsetMs) || 0);
+        document.querySelectorAll('.prep-countdown[data-prep-ts][data-prep-min]').forEach(el => {
+          const ts = Number(el.getAttribute('data-prep-ts') || 0);
+          const pm = Number(el.getAttribute('data-prep-min') || 0);
+          if (!ts || pm <= 0) return;
+          const elapsed = Math.max(0, Math.floor((nowSrv - ts) / 60000));
+          const rem = Math.max(0, pm - elapsed);
+          if (rem > 0) {
+            el.textContent = rem + ' دقيقة';
+            el.style.color = '';
+          } else {
+            el.textContent = 'جاهز / انتهى وقت التحضير';
+            el.style.color = '#15803D';
+          }
+        });
+      }, 30000);
     }
   </script>
   <script>
