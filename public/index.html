@@ -3380,6 +3380,17 @@
       }
     }
 
+  
+    .btn-red {
+      background: #DC2626 !important;
+      border: 1px solid #B91C1C !important;
+      color: #FFFFFF !important;
+      font-weight: 700 !important;
+    }
+    .btn-red:hover {
+      background: #B91C1C !important;
+    }
+
   </style>
 <script>
 /* Click & Go PWA Bridge (V24) — يعمل تلقائياً فقط خارج Google Apps Script */
@@ -3696,6 +3707,9 @@
               <button type="button" id="capGpsStatus" class="cap-gps-pill" title="حالة الموقع المباشر GPS" onclick="sendCaptainGpsOnce_(true)"><span class="gps-dot"></span><span id="capGpsText">GPS...</span></button>
               <button type="button" class="cap-copy-sham" onclick="copyShamCash()">نسخ شام كاش</button>
             </div>
+          </div>
+          <div id="capSuspendedBanner" class="cap-prepaid-box is-blocked hidden">
+            <div class="cap-prepaid-alert" style="margin-top:0;">🔒 حسابك موقوف من الإدارة — لا يمكنك قبول طلبات جديدة حالياً. يرجى التواصل مع الإدارة لإعادة التفعيل.</div>
           </div>
           <div id="capPrepaidBox" class="cap-prepaid-box hidden">
             <div>
@@ -4841,7 +4855,10 @@
       const capInfo_ = (data && data.captain) ? data.captain : (STATE.user || {});
       const isPrepaidCap_ = (capInfo_.billingMode || (STATE.user && STATE.user.billingMode) || 'آجل') === 'مسبق';
       const capBal_ = (capInfo_.balance !== undefined) ? Number(capInfo_.balance || 0) : Number((STATE.user && STATE.user.balance) || 0);
-      const capMinBal_ = (capInfo_.minBalance !== undefined) ? Number(capInfo_.minBalance || 0) : Number((STATE.user && STATE.user.minBalance) || 0);
+      const capMinBal_ = (capInfo_.minBalance !== undefined && capInfo_.minBalance !== null) ? Number(capInfo_.minBalance) : ((STATE.user && STATE.user.minBalance !== undefined) ? Number(STATE.user.minBalance) : 10);
+      const capSuspended_ = (capInfo_.isSuspended === true) || (capInfo_.status === 'موقوف') || (STATE.user && STATE.user.isSuspended === true);
+      const suspBanner_ = document.getElementById('capSuspendedBanner');
+      if (suspBanner_) suspBanner_.classList.toggle('hidden', !capSuspended_);
       const capBlocked_ = isPrepaidCap_ && (capInfo_.isBalanceBlocked === true || capBal_ <= capMinBal_);
       const weekLabelEl_ = document.querySelector('#captainView .cap-week-label');
       if (weekLabelEl_) weekLabelEl_.textContent = isPrepaidCap_ ? 'إجمالي الأسبوع (مسبق)' : 'عداد الأسبوع (آجل)';
@@ -6311,6 +6328,7 @@
             ${chip('NO_PIN', `بدون PIN (${caps.filter(c=>c.hasPin===false).length})`)}
             ${chip('NO_TG', `بدون تيليغرام (${caps.filter(c=>!c.chatId).length})`)}
             ${chip('PREPAID', `💳 مسبق (${caps.filter(c=>c.billingMode==='مسبق').length})`)}
+            ${chip('SUSPENDED', `🔒 موقوف (${caps.filter(c=>c.status==='موقوف').length})`)}
             ${chip('BAL_BLOCKED', `⛔ رصيد منتهي (${caps.filter(c=>c.billingMode==='مسبق' && c.isBalanceBlocked).length})`)}
           </div>
         </div>
@@ -6329,6 +6347,7 @@
         if (ADMIN_FILTERS.capFilter === 'NO_PIN' && c.hasPin !== false) return false;
         if (ADMIN_FILTERS.capFilter === 'NO_TG' && c.chatId) return false;
         if (ADMIN_FILTERS.capFilter === 'PREPAID' && c.billingMode !== 'مسبق') return false;
+        if (ADMIN_FILTERS.capFilter === 'SUSPENDED' && c.status !== 'موقوف') return false;
         if (ADMIN_FILTERS.capFilter === 'BAL_BLOCKED' && !(c.billingMode === 'مسبق' && c.isBalanceBlocked)) return false;
         if (q) {
           const hay = [c.code, c.name, c.phone, c.vehicle, c.telegramHandle].join(' ').toLowerCase();
@@ -6351,7 +6370,7 @@
                   <small style="color:var(--muted); font-weight:700;">${escPrintHtml_(c.code)} • ${escPrintHtml_(c.vehicle || 'غير محدد')}</small>
                 </div>
               </div>
-              <span class="badge ${c.status==='نشط'?'b-on':'b-off'}">${escPrintHtml_(c.status)}</span>
+              <span class="badge ${c.status==='نشط'?'b-on':(c.status==='موقوف'?'b-off':'b-off')}" ${c.status==='موقوف' ? 'style="background:#DC2626;color:#fff;"' : ''}>${c.status==='موقوف' ? '🔒 موقوف' : escPrintHtml_(c.status)}</span>
             </div>
             <div class="status-pills">
               <span class="mini-pill ${hasPin ? 'mp-ok' : 'mp-bad'}">${hasPin ? '🔐 PIN مضبوط' : '⚠️ بدون PIN'}</span>
@@ -6371,6 +6390,7 @@
               <button class="btn btn-sm btn-outline" onclick="focusCaptainOnMap('${escPrintHtml_(c.code)}')">📍 الموقع</button>
               <button class="btn btn-sm btn-outline" onclick="openEditCaptainModal('${escPrintHtml_(c.code)}')">✏️ تعديل البيانات</button>
               <button class="btn btn-sm btn-green" onclick="openTopUpCaptainModal('${escPrintHtml_(c.code)}')">💳 شحن رصيد</button>
+              <button class="btn btn-sm ${c.status==='موقوف' ? 'btn-green' : 'btn-red'}" onclick="toggleCaptainWorkStatus('${escPrintHtml_(c.code)}', '${c.status==='موقوف' ? 'نشط' : 'موقوف'}', '${escPrintHtml_(c.name)}')">${c.status==='موقوف' ? '▶️ فك الإيقاف' : '🔒 إيقاف عن العمل'}</button>
               <button class="btn btn-sm btn-soft" onclick="openCaptainLedgerModal('${escPrintHtml_(c.code)}')">📜 سجل الرصيد</button>
               <button class="btn btn-sm btn-primary" onclick="adminResetCapPin('${escPrintHtml_(c.code)}')">🔐 توليد PIN جديد</button>
               ${waDigits ? `<a class="btn btn-sm btn-green" target="_blank" href="https://wa.me/963${waDigits}">💬 واتساب</a>` : `<button class="btn btn-sm btn-soft" disabled>لا يوجد هاتف</button>`}
@@ -6813,7 +6833,8 @@
             <label>الحالة</label>
             <select id="editCapStatus">
               <option value="نشط" ${c.status==='نشط'?'selected':''}>نشط</option>
-              <option value="غير نشط" ${c.status!=='نشط'?'selected':''}>غير نشط</option>
+              <option value="غير نشط" ${c.status==='غير نشط'?'selected':''}>غير نشط</option>
+              <option value="موقوف" ${c.status==='موقوف'?'selected':''}>🔒 موقوف (قفل صارم)</option>
             </select>
             <label>نوع المركبة</label>
             <input id="editCapVehicle" value="${escPrintHtml_(c.vehicle || '')}">
@@ -6824,8 +6845,8 @@
               <option value="آجل" ${c.billingMode!=='مسبق'?'selected':''}>آجل — تسوية الخميس الأسبوعية</option>
               <option value="مسبق" ${c.billingMode==='مسبق'?'selected':''}>مسبق — خصم العمولة من الرصيد</option>
             </select>
-            <label>حد الإيقاف (ل.س جديدة — للدفع المسبق فقط)</label>
-            <input id="editCapMinBalance" type="number" step="1" value="${Number(c.minBalance || 0)}">
+            <label>حد الإيقاف الصارم (ل.س جديدة — للدفع المسبق، الافتراضي 10)</label>
+            <input id="editCapMinBalance" type="number" step="1" value="${(c.minBalance !== undefined && c.minBalance !== null && c.minBalance !== '') ? Number(c.minBalance) : 10}">
             <div class="grid-2" style="margin-top:8px;">
               <button class="btn btn-primary" onclick="saveEditCaptain('${escPrintHtml_(c.code)}')">💾 حفظ التعديلات</button>
               <button class="btn btn-outline" onclick="closeAdminModal()">إلغاء</button>
@@ -6984,6 +7005,24 @@
       }).adminGetCaptainBalanceLedger(code, 50);
     }
 
+
+    function toggleCaptainWorkStatus(code, targetStatus, capName) {
+      const isStopping = targetStatus === 'موقوف';
+      const label = isStopping
+        ? `هل أنت متأكد من الإيقاف الصارم للكابتن "${capName}" (${code})؟ لن يتمكن من قبول أي طلب جديد حتى تفك الإيقاف.`
+        : `هل أنت متأكد من فك الإيقاف وإعادة تفعيل الكابتن "${capName}" (${code})؟`;
+      if (!confirm(label)) return;
+      google.script.run.withSuccessHandler(res => {
+        if (res && res.ok) {
+          alert(isStopping ? `تم إيقاف الكابتن ${capName} (قفل صارم) بنجاح.` : `تم فك الإيقاف وتفعيل الكابتن ${capName} بنجاح.`);
+          loadData();
+        } else {
+          alert((res && res.msg) || 'تعذر تحديث حالة الكابتن.');
+        }
+      }).withFailureHandler(err => {
+        alert('حدث خطأ أثناء تحديث حالة الكابتن: ' + (err && err.message ? err.message : err));
+      }).adminUpdateCaptain(code, { status: targetStatus });
+    }
 
     function adminResetCapPin(code) {
       const custom = prompt('أدخل رمز PIN جديد (4 إلى 6 أرقام) للكابتن ' + code + '، أو اتركه فارغاً لتوليد رمز عشوائي:', '');
