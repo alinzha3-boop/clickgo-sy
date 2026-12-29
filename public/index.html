@@ -3150,9 +3150,8 @@
         --st-text-muted: #94A3B8 !important;
         --muted: #CBD5E1 !important;
         color: #F8FAFC !important;
-        background:
-          linear-gradient(135deg, rgba(6, 11, 20, 0.91) 0%, rgba(8, 18, 32, 0.89) 50%, rgba(6, 11, 20, 0.93) 100%),
-          var(--st-bg-photo) center center / cover no-repeat fixed !important;
+        background: #0B1220 !important;
+        background-image: none !important;
       }
       body.admin-wide .st-sidebar {
         background: rgba(11, 18, 32, 0.97) !important;
@@ -3252,9 +3251,8 @@
         --st-text-muted: #475569 !important;
         --muted: #475569 !important;
         color: #0F172A !important;
-        background:
-          linear-gradient(135deg, rgba(241, 245, 249, 0.94) 0%, rgba(248, 250, 252, 0.92) 50%, rgba(226, 232, 240, 0.95) 100%),
-          var(--st-bg-photo) center center / cover no-repeat fixed !important;
+        background: #F1F5F9 !important;
+        background-image: none !important;
       }
       body.admin-wide.studio-ivory .st-sidebar {
         background: rgba(255, 255, 255, 0.98) !important;
@@ -4165,21 +4163,20 @@
       const textEl = document.getElementById('capGpsText');
       const lat = coords.latitude;
       const lng = coords.longitude;
+      if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) return;
       const now = Date.now();
       const activeOid = String(STATE.capActiveOrderId || '').trim();
 
-
-      const minIntervalMs = activeOid ? 4000 : 18000;
+      const minIntervalMs = activeOid ? 4000 : 10000;
+      const heartbeatMs = activeOid ? 12000 : 25000;
       const movedM = (STATE.lastSentLat != null && STATE.lastSentLng != null)
         ? capDistMeters_(STATE.lastSentLat, STATE.lastSentLng, lat, lng)
         : 9999;
       const elapsed = now - (STATE.lastGpsSentAt || 0);
 
-
       STATE.gpsReady = true;
       STATE.lastLat = lat;
       STATE.lastLng = lng;
-
 
       if (statusEl) {
         statusEl.classList.add('gps-ok');
@@ -4189,17 +4186,23 @@
           : 'الموقع المباشر مفعّل ويُحدّث تلقائياً';
       }
       if (textEl) {
-        textEl.textContent = activeOid ? ('GPS لحظي #' + activeOid) : 'GPS فعّال';
+        const accTxt = (coords.accuracy != null && !isNaN(coords.accuracy)) ? (' ±' + Math.round(coords.accuracy) + 'م') : '';
+        textEl.textContent = (activeOid ? ('GPS لحظي #' + activeOid) : 'GPS فعّال') + accTxt;
       }
 
+      // Send if forced, heartbeat expired (even if stopped), or moved enough after minInterval
+      const shouldSend = Boolean(forceSend) || elapsed >= heartbeatMs || (elapsed >= minIntervalMs && movedM >= 12);
+      if (!shouldSend) return;
 
-      if (!forceSend && elapsed < minIntervalMs && movedM < 15) return;
+      // Prevent overlapping requests on slow mobile data (auto-release after 12s)
+      if (STATE.gpsSending && (now - (STATE.gpsSendingAt || 0)) < 12000) return;
 
-
+      STATE.gpsSending = true;
+      STATE.gpsSendingAt = now;
+      const prevSentAt = STATE.lastGpsSentAt || 0;
       STATE.lastGpsSentAt = now;
       STATE.lastSentLat = lat;
       STATE.lastSentLng = lng;
-
 
       const meta = {
         accuracy: coords.accuracy != null ? Math.round(coords.accuracy) : null,
@@ -4207,34 +4210,89 @@
         heading: (coords.heading != null && !isNaN(coords.heading) && coords.heading >= 0) ? Math.round(coords.heading) : null,
         orderId: activeOid || ''
       };
-      google.script.run.updateCaptainLocationFromBrowser(STATE.user.code, lat, lng, meta);
+      google.script.run
+        .withSuccessHandler(() => {
+          STATE.gpsSending = false;
+          STATE.lastGpsConfirmedAt = Date.now();
+        })
+        .withFailureHandler(() => {
+          STATE.gpsSending = false;
+          // Allow immediate retry on next cycle instead of stalling
+          if (STATE.lastGpsSentAt === now) STATE.lastGpsSentAt = prevSentAt;
+        })
+        .updateCaptainLocationFromBrowser(STATE.user.code, lat, lng, meta);
     }
 
-
-    function sendCaptainGpsOnce_(isManualClick) {
+    function sendCaptainGpsOnce_(isManualClick, useCoarseFallback) {
       if (!STATE.user || STATE.user.role !== 'captain' || !navigator.geolocation) return;
       const statusEl = document.getElementById('capGpsStatus');
       const textEl = document.getElementById('capGpsText');
+      const highAcc = !useCoarseFallback;
       navigator.geolocation.getCurrentPosition(
         pos => {
           pushCaptainCoords_(pos.coords, Boolean(isManualClick || STATE.capActiveOrderId));
         },
         err => {
-          STATE.gpsReady = false;
+          // If high-accuracy GPS times out indoors/between buildings, fall back to coarse network location
+          if (highAcc && err && err.code !== 1) {
+            sendCaptainGpsOnce_(isManualClick, true);
+            return;
+          }
+          // If we already have a recent cached coordinate, keep heartbeat alive instead of freezing
+          if (!isManualClick && STATE.lastLat != null && STATE.lastLng != null && (Date.now() - (STATE.lastGpsConfirmedAt || 0)) >= 15000) {
+            // Only mark error if permission denied (code 1)
+            if (err && err.code === 1) STATE.gpsReady = false;
+          } else {
+            STATE.gpsReady = false;
+          }
           if (statusEl) {
             statusEl.classList.remove('gps-ok');
             statusEl.classList.add('gps-err');
-            statusEl.title = 'يرجى تفعيل الموقع (GPS) في جهازك والسماح للمتصفح بالوصول إليه';
+            statusEl.title = (err && err.code === 1)
+              ? 'يرجى السماح للمتصفح بالوصول إلى الموقع (GPS)'
+              : 'إشارة GPS ضعيفة — جاري إعادة المحاولة تلقائياً';
           }
-          if (textEl) textEl.textContent = 'GPS مقفل';
+          if (textEl) textEl.textContent = (err && err.code === 1) ? 'GPS مقفل' : 'GPS يعيد الاتصال...';
           if (isManualClick) {
             alert('⚠️ يرجى تشغيل الموقع (GPS) في جهازك والسماح للمتصفح بالوصول إليه لتتمكن من قبول الطلبات.');
           }
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: STATE.capActiveOrderId ? 2000 : 12000 }
+        {
+          enableHighAccuracy: highAcc,
+          timeout: highAcc ? 9000 : 10000,
+          maximumAge: highAcc ? (STATE.capActiveOrderId ? 2000 : 8000) : 20000
+        }
       );
     }
 
+    function ensureCaptainWatch_() {
+      if (!STATE.user || STATE.user.role !== 'captain' || !navigator.geolocation) return;
+      if (STATE.capWatchId != null) return;
+      STATE.capWatchId = navigator.geolocation.watchPosition(
+        pos => {
+          STATE.capWatchErrCount = 0;
+          pushCaptainCoords_(pos.coords, false);
+        },
+        err => {
+          STATE.capWatchErrCount = (STATE.capWatchErrCount || 0) + 1;
+          // Permission denied -> stop watching and let user fix it
+          if (err && err.code === 1) {
+            try { navigator.geolocation.clearWatch(STATE.capWatchId); } catch (e) {}
+            STATE.capWatchId = null;
+            return;
+          }
+          // Restart watch after repeated timeouts/unavailable signals
+          if (STATE.capWatchErrCount >= 3) {
+            try { navigator.geolocation.clearWatch(STATE.capWatchId); } catch (e) {}
+            STATE.capWatchId = null;
+            setTimeout(() => {
+              if (STATE.user && STATE.user.role === 'captain') ensureCaptainWatch_();
+            }, 3000);
+          }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: STATE.capActiveOrderId ? 2000 : 10000 }
+      );
+    }
 
     function stopCaptainFastWatch_() {
       if (STATE.capWatchId != null && navigator.geolocation) {
@@ -4243,7 +4301,6 @@
       }
       releaseCapWakeLock_();
     }
-
 
     function syncCaptainActiveOrderTracking_(activeOrders) {
       if (!STATE.user || STATE.user.role !== 'captain') return;
@@ -4254,22 +4311,15 @@
       const changed = newOid !== (STATE.capActiveOrderId || '');
       STATE.capActiveOrderId = newOid;
 
-
+      // Always keep watchPosition running for logged-in captains; hold wake lock during active orders
+      ensureCaptainWatch_();
       if (newOid) {
         acquireCapWakeLock_();
-        if (STATE.capWatchId == null && navigator.geolocation) {
-          STATE.capWatchId = navigator.geolocation.watchPosition(
-            pos => pushCaptainCoords_(pos.coords, false),
-            () => {},
-            { enableHighAccuracy: true, timeout: 12000, maximumAge: 2000 }
-          );
-        }
-        if (changed) sendCaptainGpsOnce_(true);
+        if (changed) sendCaptainGpsOnce_(true, false);
       } else {
-        stopCaptainFastWatch_();
+        releaseCapWakeLock_();
       }
     }
-
 
     function startCaptainGpsTracking() {
       if (!navigator.geolocation) {
@@ -4279,28 +4329,44 @@
         if (textEl) textEl.textContent = 'لا يدعم GPS';
         return;
       }
-      sendCaptainGpsOnce_(true);
+      ensureCaptainWatch_();
+      sendCaptainGpsOnce_(true, false);
       if (STATE.gpsTimer) clearInterval(STATE.gpsTimer);
       STATE.gpsTimer = setInterval(() => {
         if (!STATE.user || STATE.user.role !== 'captain') return;
-        // في وضع الطلب النشط يعمل watchPosition، والـ interval احتياطي كل 5 ثوانٍ إذا ثبتت الإشارة
+        ensureCaptainWatch_();
+        const elapsed = Date.now() - (STATE.lastGpsSentAt || 0);
         if (STATE.capActiveOrderId) {
-          if ((Date.now() - (STATE.lastGpsSentAt || 0)) >= 4500) sendCaptainGpsOnce_(false);
+          if (elapsed >= 4500) sendCaptainGpsOnce_(false, false);
         } else {
-          if ((Date.now() - (STATE.lastGpsSentAt || 0)) >= 18000) sendCaptainGpsOnce_(false);
+          if (elapsed >= 12000) sendCaptainGpsOnce_(false, false);
         }
-      }, 5000);
+      }, 4500);
+
       if (!window._cngWakeVisBound) {
         window._cngWakeVisBound = true;
+        const onResume_ = () => {
+          if (!STATE.user || STATE.user.role !== 'captain') return;
+          if (STATE.capActiveOrderId) acquireCapWakeLock_();
+          ensureCaptainWatch_();
+          // Immediately push fresh GPS when returning from Google Maps / WhatsApp / lock screen
+          sendCaptainGpsOnce_(false, false);
+          // Re-force send if more than 10s elapsed since last update
+          if ((Date.now() - (STATE.lastGpsSentAt || 0)) >= 10000) {
+            STATE.lastGpsSentAt = 0;
+            sendCaptainGpsOnce_(false, false);
+          }
+        };
         document.addEventListener('visibilitychange', () => {
-          if (!document.hidden && STATE.capActiveOrderId) acquireCapWakeLock_();
+          if (!document.hidden) onResume_();
         });
+        window.addEventListener('focus', onResume_);
+        window.addEventListener('pageshow', onResume_);
+        window.addEventListener('online', onResume_);
       }
     }
 
-
-    
-    // === STUDIO UX HELPERS ===
+        // === STUDIO UX HELPERS ===
     function closeAdminOp() {
       const firstNav = document.querySelector('#adminSidebar .st-nav-item');
       adminNav('overview', null, firstNav);
