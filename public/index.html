@@ -5622,6 +5622,7 @@
       const active = orders.filter(o => o.status !== 'تم التسليم' && o.status !== 'ملغي');
       const pendingCapOrders = orders.filter(o => o.status === 'جديد');
       const waitingRestOrders = orders.filter(o => o.status === 'بانتظار موافقة المطعم');
+      const inProgressOrders = orders.filter(o => o.status === 'تم قبول الكابتن' || o.status === 'تم الاستلام من المطعم' || o.status === 'قيد التوصيل');
       const onlineCaps = captains.filter(c => c.status === 'نشط').length;
       const capsNoPin = captains.filter(c => c.hasPin === false).length;
       const capsNoTg = captains.filter(c => !c.chatId).length;
@@ -5645,17 +5646,17 @@
           <div class="st-kpi-top"><span class="st-kpi-lbl">إجمالي الطلبات</span><span class="st-kpi-ico">↗</span></div>
           <div class="st-kpi-mid"><div><div class="st-kpi-val num">${orders.length}</div><div class="st-kpi-sub">${active.length} نشط الآن · عرض الكل ←</div></div>${spark([4,6,5,8,7,10,Math.max(orders.length,3)], '#10B981')}</div>
         </div>
-        <div class="st-kpi" data-kpi="delivered" role="button" tabindex="0" title="عرض الطلبات المسلّمة" onclick="adminNav('orders','تم التسليم')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();adminNav('orders','تم التسليم');}">
-          <div class="st-kpi-top"><span class="st-kpi-lbl">تم التسليم</span><span class="st-kpi-ico">✓</span></div>
-          <div class="st-kpi-mid"><div><div class="st-kpi-val num">${delivered.length}</div><div class="st-kpi-sub">${orders.length ? Math.round(delivered.length/orders.length*100) : 0}% نسبة الإنجاز · عرض ←</div></div>${spark([3,4,6,5,8,9,Math.max(delivered.length,2)], '#14B8A6')}</div>
-        </div>
         <div class="st-kpi" data-kpi="pending" role="button" tabindex="0" title="عرض الطلبات المعلقة بانتظار قبول كابتن" onclick="adminNav('orders','جديد')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();adminNav('orders','جديد');}">
           <div class="st-kpi-top"><span class="st-kpi-lbl">الطلبات المعلقة</span><span class="st-kpi-ico">⏳</span></div>
           <div class="st-kpi-mid"><div><div class="st-kpi-val num">${pendingCapOrders.length}</div><div class="st-kpi-sub" style="color:${pendingCapOrders.length>0?'#F59E0B':'var(--st-accent)'};">${waitingRestOrders.length>0 ? waitingRestOrders.length + ' بانتظار مطعم' : 'بانتظار قبول كابتن'} · عرض ←</div></div>${spark([2,3,2,4,3,Math.max(pendingCapOrders.length,1),Math.max(pendingCapOrders.length,1)], '#F59E0B')}</div>
         </div>
-        <div class="st-kpi" data-kpi="caps" role="button" tabindex="0" title="عرض الكباتن النشطين" onclick="adminNav('captains','ACTIVE')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();adminNav('captains','ACTIVE');}">
-          <div class="st-kpi-top"><span class="st-kpi-lbl">الكباتن النشطين</span><span class="st-kpi-ico">●</span></div>
-          <div class="st-kpi-mid"><div><div class="st-kpi-val num">${onlineCaps}/${captains.length}</div><div class="st-kpi-sub" style="color:${capsNoPin>0?'#F87171':'var(--st-accent)'};">${capsNoPin>0?capsNoPin+' بدون PIN':'جاهزية كاملة'} · عرض ←</div></div>${spark([2,3,2,4,3,onlineCaps+1,onlineCaps+2], '#3B82F6')}</div>
+        <div class="st-kpi" data-kpi="in_progress" role="button" tabindex="0" title="عرض الطلبات الجارية بين قبول الكابتن والتسليم" onclick="adminNav('orders','IN_PROGRESS')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();adminNav('orders','IN_PROGRESS');}">
+          <div class="st-kpi-top"><span class="st-kpi-lbl">الطلبات الجارية</span><span class="st-kpi-ico">⇄</span></div>
+          <div class="st-kpi-mid"><div><div class="st-kpi-val num">${inProgressOrders.length}</div><div class="st-kpi-sub" style="color:${inProgressOrders.length>0?'#3B82F6':'var(--st-accent)'};">${inProgressOrders.length>0 ? 'قيد التنفيذ والتوصيل' : 'لا توجد طلبات جارية'} · عرض ←</div></div>${spark([2,3,4,3,5,Math.max(inProgressOrders.length,1),Math.max(inProgressOrders.length,1)], '#3B82F6')}</div>
+        </div>
+        <div class="st-kpi" data-kpi="delivered" role="button" tabindex="0" title="عرض الطلبات المسلّمة" onclick="adminNav('orders','تم التسليم')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();adminNav('orders','تم التسليم');}">
+          <div class="st-kpi-top"><span class="st-kpi-lbl">تم التسليم</span><span class="st-kpi-ico">✓</span></div>
+          <div class="st-kpi-mid"><div><div class="st-kpi-val num">${delivered.length}</div><div class="st-kpi-sub">${orders.length ? Math.round(delivered.length/orders.length*100) : 0}% نسبة الإنجاز · عرض ←</div></div>${spark([3,4,6,5,8,9,Math.max(delivered.length,2)], '#14B8A6')}</div>
         </div>
       `;
       const heroDate = document.getElementById('proHeroDate');
@@ -5710,9 +5711,9 @@
       });
       const newKpiSnap = {
         total: orders.length,
-        delivered: delivered.length,
         pending: pendingCapOrders.length + ':' + waitingRestOrders.length,
-        caps: onlineCaps + ':' + captains.length
+        in_progress: inProgressOrders.length,
+        delivered: delivered.length
       };
 
 
@@ -5730,14 +5731,14 @@
           if (prevSnap.kpi.total !== newKpiSnap.total) {
             triggerElFlash_(kpiWrap.querySelector('[data-kpi="total"]'), newOrderIds.size ? 'st-flash-new' : 'st-flash-update', 2900);
           }
-          if (prevSnap.kpi.delivered !== newKpiSnap.delivered) {
-            triggerElFlash_(kpiWrap.querySelector('[data-kpi="delivered"]'), 'st-flash-new', 2900);
-          }
           if (prevSnap.kpi.pending !== newKpiSnap.pending) {
             triggerElFlash_(kpiWrap.querySelector('[data-kpi="pending"]'), 'st-flash-update', 2900);
           }
-          if (prevSnap.kpi.caps !== newKpiSnap.caps) {
-            triggerElFlash_(kpiWrap.querySelector('[data-kpi="caps"]'), 'st-flash-update', 2600);
+          if (prevSnap.kpi.in_progress !== newKpiSnap.in_progress) {
+            triggerElFlash_(kpiWrap.querySelector('[data-kpi="in_progress"]'), 'st-flash-update', 2900);
+          }
+          if (prevSnap.kpi.delivered !== newKpiSnap.delivered) {
+            triggerElFlash_(kpiWrap.querySelector('[data-kpi="delivered"]'), 'st-flash-new', 2900);
           }
         }
         Object.entries(newNavSnap).forEach(([id, v]) => {
@@ -5803,7 +5804,7 @@
 
 
       const filtered = orders.filter(o => {
-        if (ADMIN_FILTERS.orderStatus !== 'ALL' && o.status !== ADMIN_FILTERS.orderStatus) return false;
+        if (ADMIN_FILTERS.orderStatus === 'IN_PROGRESS') { if (!(o.status === 'تم قبول الكابتن' || o.status === 'تم الاستلام من المطعم' || o.status === 'قيد التوصيل')) return false; } else if (ADMIN_FILTERS.orderStatus !== 'ALL' && o.status !== ADMIN_FILTERS.orderStatus) return false;
         if (ADMIN_FILTERS.orderRest && String(o.restaurant || '').indexOf(ADMIN_FILTERS.orderRest) === -1) return false;
         if (ADMIN_FILTERS.orderCap && String(o.captain || '') !== ADMIN_FILTERS.orderCap) return false;
         if (q) {
@@ -5814,9 +5815,14 @@
       });
 
 
-      const statuses = ['ALL', 'بانتظار موافقة المطعم', 'جديد', 'تم قبول الكابتن', 'قيد التوصيل', 'تم التسليم', 'ملغي'];
+      const isInProg_ = (s) => s === 'تم قبول الكابتن' || s === 'تم الاستلام من المطعم' || s === 'قيد التوصيل';
+      const statuses = ['ALL', 'بانتظار موافقة المطعم', 'جديد', 'IN_PROGRESS', 'تم قبول الكابتن', 'قيد التوصيل', 'تم التسليم', 'ملغي'];
       const statusChips = statuses.map(st => {
-        const label = st === 'ALL' ? `الكل (${orders.length})` : `${st} (${orders.filter(o => o.status === st).length})`;
+        const label = st === 'ALL'
+          ? `الكل (${orders.length})`
+          : (st === 'IN_PROGRESS'
+            ? `الطلبات الجارية (${orders.filter(o => isInProg_(o.status)).length})`
+            : `${st} (${orders.filter(o => o.status === st).length})`);
         return `<button class="chip ${ADMIN_FILTERS.orderStatus === st ? 'active' : ''}" onclick="ADMIN_FILTERS.orderStatus='${st}'; renderAdminOrdersTab_();">${label}</button>`;
       }).join('');
 
@@ -5864,7 +5870,7 @@
       const orders = data.orders || [];
       const q = (ADMIN_FILTERS.orderSearch || '').trim().toLowerCase();
       const filtered = orders.filter(o => {
-        if (ADMIN_FILTERS.orderStatus !== 'ALL' && o.status !== ADMIN_FILTERS.orderStatus) return false;
+        if (ADMIN_FILTERS.orderStatus === 'IN_PROGRESS') { if (!(o.status === 'تم قبول الكابتن' || o.status === 'تم الاستلام من المطعم' || o.status === 'قيد التوصيل')) return false; } else if (ADMIN_FILTERS.orderStatus !== 'ALL' && o.status !== ADMIN_FILTERS.orderStatus) return false;
         if (ADMIN_FILTERS.orderRest && String(o.restaurant || '').indexOf(ADMIN_FILTERS.orderRest) === -1) return false;
         if (ADMIN_FILTERS.orderCap && String(o.captain || '') !== ADMIN_FILTERS.orderCap) return false;
         if (q) {
