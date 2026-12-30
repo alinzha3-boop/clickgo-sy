@@ -3821,6 +3821,7 @@
                 <div class="st-group-list">
                   <button class="st-nav-item" onclick="adminNav('thursday', null, this)"><span class="st-ni-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>تسوية الخميس</span></span></button>
                   <button class="st-nav-item" onclick="adminNav('rest_settlement', null, this)"><span class="st-ni-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>تسوية المطاعم</span></span></button>
+                  <button class="st-nav-item" onclick="adminNav('commissions', null, this)"><span class="st-ni-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>تقرير النسب</span></span></button>
                   <button class="st-nav-item" onclick="sendDailyReport()"><span class="st-ni-left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>تقرير الإغلاق اليومي</span></span></button>
                 </div>
               </div>
@@ -3861,6 +3862,7 @@
                     <div class="dropdown-divider"></div>
                     <button class="dropdown-item" onclick="closeAllDropdowns(); adminNav('live_map');">فتح خريطة الكباتن</button>
                     <button class="dropdown-item" onclick="closeAllDropdowns(); sendDailyReport();">إرسال تقرير الإغلاق اليومي</button>
+                    <button class="dropdown-item" onclick="closeAllDropdowns(); adminNav('commissions');">📊 تقرير مجموع النسب</button>
                     <button class="dropdown-item" onclick="closeAllDropdowns(); runThursdaySend();">إرسال كشوفات الخميس</button>
                   </div>
                 </div>
@@ -3960,6 +3962,13 @@
             <span class="st-op-title">تسوية المطاعم</span>
             <button type="button" class="st-op-close-btn" data-close-tab="adminRestSettlementTab" onclick="closeAdminOp()" title="إغلاق والعودة للوحة القيادة"><span>إغلاق</span><span class="st-op-x">×</span></button>
           </div></div>
+              <div id="adminCommissionsTab" class="hidden">
+          <div class="st-op-closebar">
+            <span class="st-op-title">تقرير مجموع النسب</span>
+            <button type="button" class="st-op-close-btn" data-close-tab="adminCommissionsTab" onclick="closeAdminOp()" title="إغلاق والعودة للوحة القيادة"><span>إغلاق</span><span class="st-op-x">×</span></button>
+          </div>
+          <div id="adminCommissionsBody"></div>
+          </div>
             </div>
           </main>
         </div>
@@ -6187,8 +6196,22 @@
       ADMIN_PREV_SNAP_ = { orderMap: newOrderMap, kpi: newKpiSnap, nav: newNavSnap };
 
 
+      const _thActive = (data.settlements || []).filter(x => Number(x.ordersCount || 0) > 0);
+      const _thOrders = _thActive.reduce((a, x) => a + Number(x.ordersCount || 0), 0);
+      const _thFees = _thActive.reduce((a, x) => a + Number(x.deliveryTotal || 0), 0);
+      const _thComm = _thActive.reduce((a, x) => a + Number(x.amountDue || 0), 0);
       document.getElementById('adminThursdayTab').innerHTML =
-        `<div class="card"><button class="btn btn-green btn-block" onclick="runThursdaySend()">📤 إرسال كشوفات الخميس عبر تيليغرام</button></div>` +
+        `<div class="card">` +
+        `<div style="display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px; text-align:center;">` +
+        `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">الكباتن العاملون</div><b style="font-size:16px;">${_thActive.length}</b></div>` +
+        `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">الطلبات</div><b style="font-size:16px;">${_thOrders}</b></div>` +
+        `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">إجمالي التوصيل</div><b style="font-size:16px;">${_thFees}</b></div>` +
+        `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">مجموع النسب</div><b style="font-size:16px; color:var(--orange);">${_thComm}</b></div>` +
+        `</div>` +
+        `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">` +
+        `<button class="btn btn-green" onclick="runThursdaySend()">📤 إرسال كشوفات الخميس عبر تيليغرام</button>` +
+        `<button class="btn btn-outline" onclick="adminNav('commissions')">📊 تقرير النسب اليومي والأسبوعي</button>` +
+        `</div></div>` +
         `<div class="admin-entity-grid">` +
         (data.settlements || []).map(s => {
           const capNet = (s.netCaptain !== undefined) ? s.netCaptain : Math.max(0, Number(s.deliveryTotal || 0) - Number(s.amountDue || 0));
@@ -7320,7 +7343,8 @@
       captains: 'إدارة الكباتن',
       rests: 'إدارة المطاعم',
       thursday: 'تسوية الخميس',
-      rest_settlement: 'تسوية المطاعم'
+      rest_settlement: 'تسوية المطاعم',
+      commissions: 'تقرير مجموع النسب'
     };
     let ADMIN_NAV_HISTORY_ = [];
     let ADMIN_CURRENT_NAV_ = { tab: 'overview', subFilter: null };
@@ -7388,7 +7412,8 @@
         captains: ['إدارة الكباتن', 'متابعة النشاط، رموز PIN، ربط تيليغرام، والنسب'],
         rests: ['إدارة المطاعم', 'بيانات المطاعم، العمولات، أوقات الدوام، والإحداثيات'],
         thursday: ['تسوية الخميس', 'كشوفات الكباتن الأسبوعية وتأكيد الاستلام'],
-        rest_settlement: ['تسوية المطاعم الشهرية', 'احتساب عمولات طلبات المنصة وتأكيد التحويل']
+        rest_settlement: ['تسوية المطاعم الشهرية', 'احتساب عمولات طلبات المنصة وتأكيد التحويل'],
+        commissions: ['تقرير مجموع النسب', 'مجموع العمولات اليومية والأسبوعية حسب التاريخ والأسبوع والكابتن']
       };
       const t = titles[tab] || ['لوحة المشرف', ''];
       const titleEl = document.getElementById('adminPageTitle');
@@ -7629,6 +7654,7 @@
         { label: 'مطاعم بدون إحداثيات GPS', sub: 'نواقص', act: "adminNav('rests','NO_GPS')" },
         { label: 'تسوية الخميس للكباتن', sub: 'المالية', act: "adminNav('thursday')" },
         { label: 'تسوية المطاعم الشهرية', sub: 'المالية', act: "adminNav('rest_settlement')" },
+        { label: 'تقرير مجموع النسب اليومي والأسبوعي', sub: 'المالية', act: "adminNav('commissions')" },
         { label: 'تبديل المظهر (داكن / فاتح)', sub: 'إعدادات', act: "toggleStudioTheme()" },
         { label: 'إضافة طلب خاص / خارجي', sub: 'إجراء سريع', act: "openAdminCreateOrderModal()" },
         { label: 'إضافة كابتن جديد', sub: 'إجراء سريع', act: "promptAddCaptain()" },
@@ -7665,7 +7691,8 @@
         captains: 'adminCaptainsTab',
         rests: 'adminRestsTab',
         thursday: 'adminThursdayTab',
-        rest_settlement: 'adminRestSettlementTab'
+        rest_settlement: 'adminRestSettlementTab',
+        commissions: 'adminCommissionsTab'
       };
       Object.entries(mapIds).forEach(([k, id]) => {
         const el = document.getElementById(id);
@@ -7684,6 +7711,130 @@
       } else {
         stopAdminMapAutoRefresh_();
       }
+      if (tab === 'commissions') {
+        loadCommissionsReport(false);
+      }
+    }
+
+    let LAST_COMMISSIONS_REPORT_ = null;
+
+    function loadCommissionsReport(forceRefresh) {
+      const body = document.getElementById('adminCommissionsBody');
+      if (!body) return;
+      if (LAST_COMMISSIONS_REPORT_ && !forceRefresh) {
+        renderCommissionsReport(LAST_COMMISSIONS_REPORT_);
+      } else {
+        body.innerHTML = `<div class="card" style="text-align:center; padding:24px; color:var(--muted);">⏳ جاري حساب مجموع النسب من السجل والأرشيف...</div>`;
+      }
+      google.script.run
+        .withSuccessHandler(rep => {
+          if (!rep || !rep.ok) {
+            body.innerHTML = `<div class="card" style="color:#DC2626; padding:16px;">تعذّر تحميل تقرير النسب.</div>`;
+            return;
+          }
+          LAST_COMMISSIONS_REPORT_ = rep;
+          renderCommissionsReport(rep);
+        })
+        .withFailureHandler(err => {
+          body.innerHTML = `<div class="card" style="color:#DC2626; padding:16px;">خطأ في الاتصال: ${escPrintHtml_(String(err || ''))}</div>`;
+        })
+        .getCommissionsReport();
+    }
+
+    function sendCommissionsReportTg() {
+      google.script.run
+        .withSuccessHandler(r => alert(r && r.msg ? r.msg : (r && r.ok ? 'تم الإرسال بنجاح.' : 'تعذّر الإرسال.')))
+        .withFailureHandler(e => alert('خطأ: ' + e))
+        .sendCommissionsReportTelegram();
+    }
+
+    function toggleCommDayDetails(idx) {
+      const el = document.getElementById('commDayDet_' + idx);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function renderCommissionsReport(rep) {
+      const body = document.getElementById('adminCommissionsBody');
+      if (!body) return;
+      const t = rep.today || {};
+      const w = rep.currentWeek || {};
+      const u = rep.unsettledTotal || {};
+      const daily = rep.daily || [];
+      const weekly = rep.weekly || [];
+
+      const dailyHtml = daily.length ? daily.map((d, idx) => {
+        const capRows = (d.captains || []).map(c => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line, rgba(0,0,0,0.06)); font-size:12px;">
+            <span><b>${escPrintHtml_(c.name)}</b> <small style="color:var(--muted);">(${escPrintHtml_(c.code)} • ${c.ratePercent}%)</small></span>
+            <span>${c.ordersCount} طلب | توصيل: ${c.deliveryTotal} | <b style="color:var(--orange);">نسبة: ${c.commission}</b></span>
+          </div>`).join('');
+        return `
+          <div class="entity-card">
+            <div class="entity-head">
+              <strong>${escPrintHtml_(d.dayName)} — ${escPrintHtml_(d.date)}</strong>
+              <span class="mini-pill mp-info">${escPrintHtml_(d.weekLabel)}</span>
+            </div>
+            <div class="entity-meta">
+              <div><span>الطلبات المسلّمة</span><b>${d.ordersCount}</b></div>
+              <div><span>إجمالي التوصيل</span><b>${d.deliveryTotal}</b></div>
+              <div><span>الكباتن</span><b>${d.captainsCount}</b></div>
+              <div><span>مجموع النسب</span><b style="color:var(--orange);">${d.commissionTotal}</b></div>
+            </div>
+            <div class="entity-actions" style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-sm btn-outline" style="width:100%;" onclick="toggleCommDayDetails(${idx})">👥 عرض تفصيل الكباتن لهذا اليوم</button>
+            </div>
+            <div id="commDayDet_${idx}" class="hidden" style="margin-top:8px; background:var(--surface-2); border-radius:10px; padding:6px;">
+              ${capRows || '<div style="font-size:12px; color:var(--muted); padding:6px;">لا يوجد تفاصيل</div>'}
+            </div>
+          </div>`;
+      }).join('') : `<div class="card" style="text-align:center; color:var(--muted);">لا توجد طلبات مسلّمة مسجلة بعد.</div>`;
+
+      const weeklyHtml = weekly.length ? weekly.map(wk => `
+        <div class="entity-card">
+          <div class="entity-head">
+            <strong>أسبوع: ${escPrintHtml_(wk.weekLabel)}</strong>
+            <span class="mini-pill mp-ok">${wk.captainsCount} كابتن</span>
+          </div>
+          <div class="entity-meta">
+            <div><span>الطلبات</span><b>${wk.ordersCount}</b></div>
+            <div><span>إجمالي التوصيل</span><b>${wk.deliveryTotal}</b></div>
+            <div><span>آجل (تسوية)</span><b>${wk.postpaidCommission}</b></div>
+            <div><span>مجموع النسب</span><b style="color:var(--orange);">${wk.commissionTotal}</b></div>
+          </div>
+        </div>`).join('') : `<div class="card" style="text-align:center; color:var(--muted);">لا توجد أسابيع مسجلة بعد.</div>`;
+
+      body.innerHTML = `
+        <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <span style="font-size:12px; color:var(--muted);">آخر تحديث: <b>${escPrintHtml_(rep.generatedAt || '')}</b> (شامل السجل والأرشيف)</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-primary" onclick="loadCommissionsReport(true)">🔄 تحديث الآن</button>
+              <button type="button" class="btn btn-sm btn-green" onclick="sendCommissionsReportTg()">✈️ إرسال الملخص إلى تيليغرام</button>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; text-align:center;">
+            <div style="background:var(--surface-2); border-radius:12px; padding:10px;">
+              <div style="font-size:11px; color:var(--muted);">نسب اليوم (${escPrintHtml_(t.date || '')})</div>
+              <div style="font-size:20px; font-weight:800; color:var(--orange);">${t.commissionTotal || 0}</div>
+              <div style="font-size:11px; color:var(--muted);">${t.ordersCount || 0} طلب • توصيل ${t.deliveryTotal || 0}</div>
+            </div>
+            <div style="background:var(--surface-2); border-radius:12px; padding:10px;">
+              <div style="font-size:11px; color:var(--muted);">الأسبوع الحالي (جمعة ← خميس)</div>
+              <div style="font-size:20px; font-weight:800; color:var(--teal);">${w.commissionTotal || 0}</div>
+              <div style="font-size:11px; color:var(--muted);">${w.ordersCount || 0} طلب • ${w.captainsCount || 0} كابتن</div>
+            </div>
+            <div style="background:var(--surface-2); border-radius:12px; padding:10px;">
+              <div style="font-size:11px; color:var(--muted);">غير المسوّى (آجل)</div>
+              <div style="font-size:20px; font-weight:800;">${u.commissionTotal || 0}</div>
+              <div style="font-size:11px; color:var(--muted);">${u.ordersCount || 0} طلب • ${u.captainsCount || 0} كابتن</div>
+            </div>
+          </div>
+        </div>
+        <h3 style="margin:12px 4px 8px; font-size:14px;">🗓 مجموع النسب حسب الأسبوع</h3>
+        <div class="admin-entity-grid" style="margin-bottom:14px;">${weeklyHtml}</div>
+        <h3 style="margin:12px 4px 8px; font-size:14px;">📅 مجموع النسب حسب اليوم (مع التاريخ والأسبوع والكباتن)</h3>
+        <div class="admin-entity-grid">${dailyHtml}</div>
+      `;
     }
 
 
