@@ -6031,7 +6031,7 @@
 
 
       const fastSig = orders.length + '|' +
-        orders.map(o => String(o.id) + ':' + String(o.status || '') + ':' + String(o.captain || '') + ':' + String(o.deliveryFee || '')).join(',') + '|' +
+        orders.map(o => String(o.id) + ':' + String(o.status || '') + ':' + String(o.captain || '') + ':' + String(o.captainPhone || '') + ':' + String(o.deliveryFee || '')).join(',') + '|' +
         captains.map(c => String(c.code || '') + ':' + String(c.status || '') + ':' + (c.hasPin === false ? 0 : 1) + ':' + (c.chatId ? 1 : 0)).join(',') + '|' +
         restaurants.map(r => String(r.code || '') + ':' + (r.lat == null ? 0 : 1) + ':' + (r.hasLogPin ? 1 : 0) + ':' + (r.chatId ? 1 : 0)).join(',');
       if (isBg && ADMIN_LAST_FULL_SIG_ && fastSig === ADMIN_LAST_FULL_SIG_) {
@@ -7481,7 +7481,7 @@
                   return `<tr data-order-id="${escPrintHtml_(o.id)}">
                     <td><strong class="num">#${escPrintHtml_(o.id)}</strong></td>
                     <td>${escPrintHtml_(o.restaurant || '-')}</td>
-                    <td style="color:var(--st-text-dim);">${escPrintHtml_(o.captain || '—')}</td>
+                    <td style="color:var(--st-text-dim);">${escPrintHtml_(o.captain || '—')}${o.captainPhone ? `<div style="font-size:11px; direction:ltr; text-align:right; color:#0F766E; font-weight:700;">${escPrintHtml_(o.captainPhone)}</div>` : ''}</td>
                     <td style="min-width:150px;"><span class="st-badge ${badgeCls(o.status)}">${escPrintHtml_(o.status)}</span>${pipe}</td>
                     <td><strong class="num">${escPrintHtml_(o.deliveryFee || 0)}</strong></td>
                   </tr>`;
@@ -7898,7 +7898,7 @@
             </div>
             <div style="font-size:14px; color:var(--muted); margin-top:4px;">🕒 ${o.time} ${'• ' + formatOrderSourceLabel_(o.source)}</div>
             <div style="font-size:15px; margin-top:6px;">📍 ${o.destination || '-'}</div>
-            <div style="font-size:15px; margin-top:4px;">📞 ${o.customerPhone || '-'} ${o.captain ? '• 🛵 ' + o.captain : ''}</div>
+            <div style="font-size:15px; margin-top:4px;">📞 ${o.customerPhone || '-'} ${o.captain ? '• 🛵 ' + o.captain + (o.captainPhone ? ' (<a href="tel:' + normalizePhoneDigits(o.captainPhone) + '" style="color:#0F766E; font-weight:800; text-decoration:none; direction:ltr; display:inline-block;">' + o.captainPhone + '</a>)' : '') : ''}</div>
             ${o.itemsSummary ? `<div style="font-size:14px; color:#334155; margin-top:4px;">🍽️ ${o.itemsSummary}</div>` : ''}
             <div style="display:flex; gap:14px; margin-top:8px; font-size:15px; font-weight:800;">
               <span>القيمة: ${o.orderValue}</span>
@@ -7941,7 +7941,7 @@
           <td>${escPrintHtml_(o.status || '-')}</td>
           <td>${escPrintHtml_(formatOrderSourceText_(o.source))}</td>
           <td>${escPrintHtml_(o.customerPhone || '-')}<br><span style="color:#475569;">${escPrintHtml_(o.destination || '-')}</span>${o.itemsSummary ? `<br><span style="color:#334155;">${escPrintHtml_(o.itemsSummary)}</span>` : ''}</td>
-          <td>${escPrintHtml_(o.captain || '-')}</td>
+          <td>${escPrintHtml_(o.captain || '-')}${o.captainPhone ? `<br><span style="font-size:11px; color:#0F766E; direction:ltr; display:inline-block;">${escPrintHtml_(o.captainPhone)}</span>` : ''}</td>
           <td style="white-space:nowrap; font-weight:700;">${escPrintHtml_(o.orderValue || 0)}</td>
           <td style="white-space:nowrap; font-weight:700; color:#C2410C;">${escPrintHtml_(o.deliveryFee || 0)}</td>
         </tr>
@@ -8055,6 +8055,24 @@
              <div style="display:flex; gap:6px; flex-wrap:wrap;">
                ${restGmapsUrl ? `<a class="btn btn-sm btn-orange" style="padding:6px 10px; font-size:12.5px; min-height:34px; text-decoration:none;" target="_blank" href="${restGmapsUrl}">📍 موقع المطعم</a>` : ''}
                ${restCapPhoneRaw ? `<a class="btn btn-sm btn-primary" style="padding:6px 10px; font-size:12.5px; min-height:34px; text-decoration:none;" href="tel:${restCapPhoneRaw}">اتصال</a>` : ''}
+             </div>
+           </div>`
+        : '';
+
+      const capPhoneRaw = normalizePhoneDigits(o.captainPhone);
+      const capWaPhone = capPhoneRaw ? ('963' + capPhoneRaw.replace(/^0/, '')) : '';
+      const capWaText = encodeURIComponent(`مرحباً كابتن ${o.captain || ''}، بخصوص الطلب رقم #${o.id} من مطعم ${o.restaurant || ''}`);
+      const showCapPhoneBox = (mode !== 'captain_avail' && mode !== 'captain_mine' && o.captain && capPhoneRaw);
+      const captainPhoneBar = showCapPhoneBox
+        ? `<div style="margin-top:6px; background:#F0FDFA; border:1.5px solid #5EEAD4; border-radius:10px; padding:8px 10px; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+             <div style="display:flex; flex-direction:column; gap:2px;">
+               <span style="font-size:12px; font-weight:800; color:#0F766E;">🛵 التواصل مع الكابتن (${escPrintHtml_(o.captain)})</span>
+               <b style="font-size:14.5px; color:#134E4A; direction:ltr; text-align:right;">${escPrintHtml_(capPhoneRaw)}</b>
+             </div>
+             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+               <a class="btn btn-sm btn-primary" style="padding:6px 10px; font-size:12.5px; min-height:34px; text-decoration:none;" href="tel:${capPhoneRaw}">📞 اتصال</a>
+               <a class="btn btn-sm btn-green" style="padding:6px 10px; font-size:12.5px; min-height:34px; text-decoration:none;" target="_blank" href="https://wa.me/${capWaPhone}?text=${capWaText}">💬 واتساب</a>
+               <button type="button" class="btn btn-sm btn-outline" style="padding:6px 10px; font-size:12.5px; min-height:34px;" onclick="copyCustomerPhone(this, '${capPhoneRaw}')">📋 نسخ</button>
              </div>
            </div>`
         : '';
@@ -8233,7 +8251,7 @@
             ⏱ التحضير المتبقي: <b class="prep-countdown"${prepAttr} style="${(prepMin > 0 && rem === 0 && o.status !== 'تم التسليم' && o.status !== 'ملغي') ? 'color:#15803D;' : ''}">${prepLabel}</b> ${o.captain ? '• 🛵 ' + o.captain : ''}
             ${o.rating ? `<br>⭐ التقييم: <b>${o.rating}</b>` : ''}
           </div>
-          ${feeAdjBanner}${acceptedCaptainBanner}${actions}
+          ${feeAdjBanner}${acceptedCaptainBanner}${captainPhoneBar}${actions}
         </div>`;
     }
     // تحديث تلقائي للعد التنازلي لمدة التحضير اعتماداً على توقيت السيرفر
