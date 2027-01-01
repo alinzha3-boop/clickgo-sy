@@ -3855,7 +3855,8 @@
                     <button class="dropdown-item" onclick="closeAllDropdowns(); adminNav('live_map');">فتح خريطة الكباتن</button>
                     <button class="dropdown-item" onclick="closeAllDropdowns(); sendDailyReport();">إرسال تقرير الإغلاق اليومي</button>
                     <button class="dropdown-item" onclick="closeAllDropdowns(); adminNav('commissions');">📊 تقرير مجموع النسب</button>
-                    <button class="dropdown-item" onclick="closeAllDropdowns(); runThursdaySend();">إرسال كشوفات الخميس</button>
+                    <button class="dropdown-item" onclick="closeAllDropdowns(); openCaptainsDuesModal();">📋 كشف مستحقات الكباتن الآن</button>
+              <button class="dropdown-item" onclick="closeAllDropdowns(); runThursdaySend();">إرسال كشوفات الخميس</button>
                   </div>
                 </div>
               </div>
@@ -6384,8 +6385,12 @@
         `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">إجمالي التوصيل</div><b style="font-size:16px;">${_thFees}</b></div>` +
         `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">مجموع النسب</div><b style="font-size:16px; color:var(--orange);">${_thComm}</b></div>` +
         `</div>` +
-        `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">` +
+        `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">` +
         `<button class="btn btn-green" onclick="runThursdaySend()">📤 إرسال كشوفات الخميس عبر تيليغرام</button>` +
+        `<button class="btn btn-primary" onclick="openCaptainsDuesModal()">📋 كشف مستحقات الكباتن الآن</button>` +
+        `</div>` +
+        `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">` +
+        `<button class="btn btn-outline" onclick="sendCaptainsDuesTg(this)">✈️ إرسال كشف المستحقات لتيليغرام</button>` +
         `<button class="btn btn-outline" onclick="adminNav('commissions')">📊 تقرير النسب اليومي والأسبوعي</button>` +
         `</div>` +
         `<input type="text" id="adminThursdaySearchInp" placeholder="🔍 بحث باسم الكابتن أو الكود أو رقم الهاتف..." value="${escPrintHtml_(ADMIN_FILTERS.thursdaySearch || '')}" oninput="ADMIN_FILTERS.thursdaySearch=this.value; renderAdminThursdayListOnly_();" style="margin:0; width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border-color, #CBD5E1); font-size:13.5px;">` +
@@ -8062,6 +8067,7 @@
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn btn-sm btn-primary" onclick="loadCommissionsReport(true)">🔄 تحديث الآن</button>
               <button type="button" class="btn btn-sm btn-green" onclick="sendCommissionsReportTg()">✈️ إرسال الملخص إلى تيليغرام</button>
+              <button type="button" class="btn btn-sm btn-orange" onclick="openCaptainsDuesModal()">📋 كشف المستحقات (دفع/عليه/له)</button>
             </div>
           </div>
           <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; text-align:center;">
@@ -8105,14 +8111,14 @@
           return;
         }
         if (r && r.ok) {
-          alert('تم إرسال ' + r.sentCount + ' كشف عبر تيليغرام' + (r.businessDate ? (' (حتى ' + r.businessDate + ')') : ''));
+          alert('تم إرسال ' + r.sentCount + ' كشف عبر تيليغرام' + (r.businessDate ? (' (حتى ' + r.businessDate + ')') : '') + (r.adminNotified ? '\n✅ وتم إرسال نسخة الملخص إلى تيليغرام المشرف.' : ''));
           loadData();
         } else if (r && r.msg) {
           alert(r.msg);
         }
       }).sendThursdaySettlements(Boolean(forceSend));
     }
-    function confirmCapPay(code) { google.script.run.withSuccessHandler(r => { alert(r.ok ? ('تم تأكيد الاستلام وتصفير الأسبوع' + (r.notified ? '، وتم إرسال تأكيد خاص للكابتن على تيليغرام.' : ' (ملاحظة: الكابتن لم يربط حسابه الخاص بالبوت بعد).')) : r.msg); loadData(); }).confirmSettlementReceived(code); }
+    function confirmCapPay(code) { google.script.run.withSuccessHandler(r => { alert(r.ok ? ('تم تأكيد الاستلام وتصفير الأسبوع' + (r.notified ? '، وتم إرسال تأكيد خاص للكابتن على تيليغرام.' : ' (ملاحظة: الكابتن لم يربط حسابه الخاص بالبوت بعد).') + (r.adminNotified ? '\n✅ وتم إرسال نسخة تأكيد إلى تيليغرام المشرف.' : '')) : r.msg); loadData(); }).confirmSettlementReceived(code); }
     const TRACK_BASE_URL = 'https://script.google.com/macros/s/AKfycbx-W2EHoVPqxLtLEWPA42eWLWHng-S3hwRUw4BFXWdIACKqC1vHC_YkSDHxPWHd1zBENg/exec?page=track&orderId=';
     function copyEncodedText(btn, encText, defaultLabel) {
       const txt = decodeURIComponent(encText || '');
@@ -8844,9 +8850,175 @@
       applyRoleHint(INITIAL_ROLE || savedRole);
     });
   })();
+
+    // === كشف مستحقات الكباتن اللحظي (V41) ===
+    let _capDuesState = { data: null, filter: 'all', search: '' };
+    function openCaptainsDuesModal() {
+      const m = document.getElementById('captainsDuesModal');
+      if (!m) return;
+      m.classList.remove('hidden');
+      loadCaptainsDuesSnapshot();
+    }
+    function closeCaptainsDuesModal() {
+      const m = document.getElementById('captainsDuesModal');
+      if (m) m.classList.add('hidden');
+    }
+    function loadCaptainsDuesSnapshot() {
+      const body = document.getElementById('captainsDuesBody');
+      if (body) body.innerHTML = '<div style="text-align:center; padding:24px; color:var(--muted);">⏳ جاري حساب مستحقات الكباتن حتى هذه اللحظة...</div>';
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.ok) {
+            if (body) body.innerHTML = '<div class="card" style="text-align:center; color:#DC2626;">تعذر تحميل كشف المستحقات.</div>';
+            return;
+          }
+          _capDuesState.data = res;
+          renderCaptainsDuesModal_();
+        })
+        .withFailureHandler(err => {
+          if (body) body.innerHTML = '<div class="card" style="text-align:center; color:#DC2626;">حدث خطأ: ' + escPrintHtml_(err && err.message ? err.message : err) + '</div>';
+        })
+        .getCaptainsDuesSnapshot();
+    }
+    function setCapDuesFilter_(f) {
+      _capDuesState.filter = f;
+      renderCaptainsDuesModal_();
+    }
+    function renderCaptainsDuesModal_() {
+      const res = _capDuesState.data;
+      if (!res) return;
+      const t = res.totals || {};
+      const upd = document.getElementById('capDuesUpdatedAt');
+      if (upd) upd.textContent = 'حتى لحظة الضغط: ' + (res.generatedAt || '') + ' • إجمالي الكباتن: ' + (t.captainsCount || 0);
+
+      const chipsEl = document.getElementById('capDuesFilterChips');
+      if (chipsEl) {
+        const defs = [
+          ['all', 'الكل (' + (t.captainsCount || 0) + ')'],
+          ['owing', 'لك عليهم (' + (t.countOwing || 0) + ')'],
+          ['pending', 'بانتظار الدفع (' + (t.countPending || 0) + ')'],
+          ['credit', 'لهم عليك (' + (t.countCredit || 0) + ')'],
+          ['paid', 'دفعوا / خالصين (' + (t.countPaid || 0) + ')']
+        ];
+        chipsEl.innerHTML = defs.map(([k, lbl]) =>
+          `<button type="button" class="chip ${_capDuesState.filter===k?'active':''}" onclick="setCapDuesFilter_('${k}')">${lbl}</button>`
+        ).join('');
+      }
+
+      const body = document.getElementById('captainsDuesBody');
+      if (!body) return;
+      const q = String(_capDuesState.search || '').trim().toLowerCase();
+      const all = Array.isArray(res.items) ? res.items : [];
+      const filtered = all.filter(c => {
+        const f = _capDuesState.filter;
+        if (f === 'owing' && !(c.statusKey === 'pending' || c.statusKey === 'unsettled' || c.statusKey === 'debt')) return false;
+        if (f === 'pending' && c.statusKey !== 'pending') return false;
+        if (f === 'credit' && c.statusKey !== 'credit') return false;
+        if (f === 'paid' && c.statusKey !== 'paid') return false;
+        if (q) {
+          const hay = (String(c.name || '') + ' ' + String(c.code || '') + ' ' + String(c.phone || '')).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      const netLabel = (t.netTotal >= 0) ? ('لك ' + t.netTotal) : ('عليك ' + Math.abs(t.netTotal));
+      const rowsHtml = filtered.length ? filtered.map(c => {
+        const isOwing = c.statusKey === 'pending' || c.statusKey === 'unsettled' || c.statusKey === 'debt';
+        const badgeBg = isOwing ? '#FEE2E2' : (c.statusKey === 'credit' ? '#DCFCE7' : '#E2E8F0');
+        const badgeCol = isOwing ? '#991B1B' : (c.statusKey === 'credit' ? '#166534' : '#334155');
+        const posTxt = c.netPosition > 0
+          ? ('لك عليه: ' + c.netPosition)
+          : (c.netPosition < 0 ? ('له عليك: ' + Math.abs(c.netPosition)) : (c.pending ? ('كشف معلّق: ' + c.pending.amount) : 'خالص (0)'));
+        const pendingHtml = c.pending
+          ? `<div style="font-size:12px; color:#B45309; margin-top:4px;">⏳ كشف بانتظار التحويل: <b>${c.pending.amount}</b> (${escPrintHtml_(c.pending.date || '')})</div>`
+          : '';
+        const lastPaidHtml = c.lastPaid
+          ? `<div style="font-size:12px; color:var(--muted); margin-top:2px;">✅ آخر دفعة: <b>${c.lastPaid.amount}</b> بتاريخ ${escPrintHtml_(c.lastPaid.date || '')}</div>`
+          : `<div style="font-size:12px; color:var(--muted); margin-top:2px;">— لا توجد دفعات سابقة</div>`;
+        const canConfirm = isOwing && (c.unsettledOrders > 0 || c.pending);
+        return `
+          <div style="border:1px solid var(--border-color, #E2E8F0); border-radius:12px; padding:10px 12px; margin-bottom:8px; background:var(--surface-2, #F8FAFC);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:14px;">${escPrintHtml_(c.name)}</strong>
+                <small style="color:var(--muted);">(${escPrintHtml_(c.code)} • ${escPrintHtml_(c.billingMode)} • ${c.ratePercent}%)</small>
+              </div>
+              <span style="padding:3px 9px; border-radius:999px; font-size:11.5px; font-weight:700; background:${badgeBg}; color:${badgeCol};">${escPrintHtml_(c.statusLabel)}</span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-top:8px; font-size:12px; text-align:center;">
+              <div style="background:var(--surface,#fff); border-radius:8px; padding:5px;"><div style="color:var(--muted); font-size:11px;">طلبات غير مسوّاة</div><b>${c.unsettledOrders}</b></div>
+              <div style="background:var(--surface,#fff); border-radius:8px; padding:5px;"><div style="color:var(--muted); font-size:11px;">نسبة غير مسوّاة</div><b style="color:var(--orange);">${c.unsettledComm}</b></div>
+              <div style="background:var(--surface,#fff); border-radius:8px; padding:5px;"><div style="color:var(--muted); font-size:11px;">الرصيد</div><b>${c.balance}</b></div>
+              <div style="background:var(--surface,#fff); border-radius:8px; padding:5px;"><div style="color:var(--muted); font-size:11px;">الصافي</div><b style="color:${c.netPosition>0?'#B91C1C':(c.netPosition<0?'#15803D':'#334155')};">${posTxt}</b></div>
+            </div>
+            ${pendingHtml}
+            ${lastPaidHtml}
+            ${canConfirm ? `<div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+              ${c.hasTelegram ? `<button type="button" class="btn btn-sm btn-outline" onclick="sendSingleCapTg('${escPrintHtml_(c.code)}')">✈️ إرسال الكشف</button>` : ''}
+              <button type="button" class="btn btn-sm btn-primary" onclick="confirmCapPay('${escPrintHtml_(c.code)}'); setTimeout(loadCaptainsDuesSnapshot, 1500);">✓ تأكيد الاستلام</button>
+            </div>` : ''}
+          </div>`;
+      }).join('') : `<div style="text-align:center; padding:20px; color:var(--muted);">لا يوجد كباتن مطابقين للتصفية.</div>`;
+
+      const prevInp = document.getElementById('capDuesSearchInp');
+      const wasFocused = prevInp && document.activeElement === prevInp;
+
+      body.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px; text-align:center;">
+          <div style="background:#FEF2F2; border:1px solid #FECACA; border-radius:10px; padding:8px;"><div style="font-size:11px; color:#991B1B;">لك على الكباتن</div><b style="font-size:16px; color:#991B1B;">${t.totalOwedByCaptains || 0}</b></div>
+          <div style="background:#F0FDF4; border:1px solid #BBF7D0; border-radius:10px; padding:8px;"><div style="font-size:11px; color:#166534;">للكباتن عليك</div><b style="font-size:16px; color:#166534;">${t.totalOwedToCaptains || 0}</b></div>
+          <div style="background:var(--surface-2, #F1F5F9); border:1px solid var(--border-color, #CBD5E1); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">الصافي</div><b style="font-size:16px;">${netLabel}</b></div>
+          <div style="background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:8px;"><div style="font-size:11px; color:#92400E;">كشوفات معلّقة</div><b style="font-size:16px; color:#92400E;">${t.totalPendingAmount || 0}</b></div>
+        </div>
+        <input type="text" id="capDuesSearchInp" placeholder="🔍 بحث باسم الكابتن أو الكود أو الهاتف..." value="${escPrintHtml_(_capDuesState.search)}" oninput="_capDuesState.search=this.value; renderCaptainsDuesModal_();" style="width:100%; margin:0 0 10px 0; padding:9px 12px; border-radius:10px; border:1px solid var(--border-color, #CBD5E1); font-size:13.5px;">
+        <div>${rowsHtml}</div>
+      `;
+      if (wasFocused) {
+        const el = document.getElementById('capDuesSearchInp');
+        if (el) { el.focus(); const len = el.value.length; try { el.setSelectionRange(len, len); } catch(e){} }
+      }
+    }
+    function sendCaptainsDuesTg(btn) {
+      const oldTxt = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الإرسال...'; }
+      google.script.run
+        .withSuccessHandler(r => {
+          if (btn) { btn.disabled = false; btn.textContent = oldTxt || '✈️ إرسال الكشف لتيليغرام'; }
+          alert((r && r.msg) ? r.msg : (r && r.ok ? 'تم إرسال كشف المستحقات إلى تيليغرام المشرف.' : 'تعذر الإرسال.'));
+        })
+        .withFailureHandler(err => {
+          if (btn) { btn.disabled = false; btn.textContent = oldTxt || '✈️ إرسال الكشف لتيليغرام'; }
+          alert('خطأ أثناء الإرسال: ' + (err && err.message ? err.message : err));
+        })
+        .sendCaptainsDuesReportTelegram();
+    }
 </script>
   <div id="cmdkRoot" class="hidden"></div>
   <div id="adminEditModalRoot" class="hidden"></div>
   <div id="restLogPrintArea"></div>
+
+  <!-- مودال كشف مستحقات الكباتن اللحظي (V41) -->
+  <div id="captainsDuesModal" class="hidden" style="position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.58); display:flex; align-items:center; justify-content:center; padding:12px;" onclick="if(event.target===this) closeCaptainsDuesModal();">
+    <div style="background:var(--surface, #fff); color:var(--text, #0F172A); width:100%; max-width:760px; max-height:90vh; border-radius:16px; border:1px solid var(--border-color, #CBD5E1); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.28);">
+      <div style="padding:14px 16px; border-bottom:1px solid var(--border-color, #E2E8F0); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div>
+          <strong style="font-size:16px;">📋 كشف مستحقات الكباتن اللحظي</strong>
+          <div id="capDuesUpdatedAt" style="font-size:12px; color:var(--muted, #64748B);">حسب اللحظة الحالية — مين دفع ومين ما دفع</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" onclick="closeCaptainsDuesModal()">إغلاق ×</button>
+      </div>
+      <div style="padding:10px 16px; border-bottom:1px solid var(--border-color, #E2E8F0); display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:6px;" id="capDuesFilterChips"></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="loadCaptainsDuesSnapshot()">🔄 تحديث</button>
+          <button type="button" class="btn btn-sm btn-green" id="capDuesSendTgBtn" onclick="sendCaptainsDuesTg(this)">✈️ إرسال الكشف لتيليغرام</button>
+        </div>
+      </div>
+      <div style="padding:12px 16px; overflow-y:auto; flex:1;" id="captainsDuesBody">
+        <div style="text-align:center; padding:24px; color:var(--muted);">⏳ جاري حساب مستحقات الكباتن حتى هذه اللحظة...</div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
