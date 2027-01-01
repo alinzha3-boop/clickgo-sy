@@ -3931,7 +3931,10 @@
                   </div>
                   <div id="adminMapSearchMsg" class="admin-map-search-msg"></div>
                   <div id="adminLiveMap"></div>
-                  <div id="adminLiveList" style="margin-top:14px;"></div>
+                  <div style="margin-top:12px;">
+                    <input type="text" id="adminLiveCapSearchInput" placeholder="🔍 بحث عن كابتن مباشر (الاسم، الكود، أو رقم الطلب)..." value="" oninput="ADMIN_FILTERS.liveCapSearch=this.value; renderAdminLiveListOnly_();" style="margin:0 0 8px 0; width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border-color, #CBD5E1); font-size:13.5px;">
+                    <div id="adminLiveList"></div>
+                  </div>
                 </div>
               </div>
               <div id="adminCaptainsTab" class="hidden">
@@ -5515,7 +5518,7 @@
           html: `<div style="background:#EA580C;color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.4);transform:translate(-50%,-50%);">🏪 ${escPrintHtml_(restName)}</div>`,
           iconSize: [0, 0]
         });
-        const rUrl = `https://www.google.com/maps/dir/?api=1&destination=${restCoords[0]},${restCoords[1]}&travelmode=driving`;
+        const rUrl = `https://maps.google.com/?q=${restCoords[0]},${restCoords[1]}`;
         STATE.restPin = L.marker(restCoords, { icon: restIcon }).addTo(STATE.map)
           .bindPopup(`<div dir="rtl"><b>🏪 ${escPrintHtml_(restName)}</b><br><a href="${rUrl}" target="_blank" style="color:#0E7C86;font-weight:700;">📍 توجيه للمطعم ↗</a></div>`);
         bounds.push(restCoords);
@@ -5638,7 +5641,7 @@
           iconSize: [0, 0]
         });
         const phoneStr = r.captainPhone || r.phone || '';
-        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+        const gmapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
         const popupHtml = `<div dir="rtl" style="min-width:160px;font-family:inherit;line-height:1.6;">
           <b style="color:#C2410C;">🏪 ${escPrintHtml_(r.name)}</b> <small>(${escPrintHtml_(r.code)})</small>
           ${phoneStr ? `<br>☎️ <a href="tel:${escPrintHtml_(phoneStr)}" style="color:#0F766E;font-weight:700;">${escPrintHtml_(phoneStr)}</a>` : ''}
@@ -5947,28 +5950,24 @@
     }
 
 
-    function renderAdminLiveMap(liveLocations, keepZoom, trailsMap) {
-      const locs = liveLocations || [];
-      const trails = (trailsMap && typeof trailsMap === 'object') ? trailsMap : (STATE.adminLastTrails || {});
-      STATE.adminLastLocs = locs;
-      STATE.adminLastTrails = trails;
-
-
+    function renderAdminLiveListOnly_() {
       const listEl = document.getElementById('adminLiveList');
-      const timeEl = document.getElementById('adminMapLastUpdate');
-      if (timeEl) {
-        const now = new Date();
-        const activeCount = Object.keys(trails).length;
-        timeEl.textContent = 'آخر تحديث: ' + now.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
-          (activeCount > 0 ? ` • ${activeCount} مسار نشط` : '');
-      }
       if (!listEl) return;
-
-
+      const locs = Array.isArray(STATE._lastLiveLocs) ? STATE._lastLiveLocs : [];
+      const trails = STATE._lastLiveTrails || {};
+      const q = String(ADMIN_FILTERS.liveCapSearch || '').trim().toLowerCase();
+      const filtered = q
+        ? locs.filter(l => {
+            const hay = (String(l.name || '') + ' ' + String(l.code || '') + ' ' + String(l.activeOrderId || '')).toLowerCase();
+            return hay.indexOf(q) > -1;
+          })
+        : locs;
       if (locs.length === 0) {
         listEl.innerHTML = '<div style="color:var(--muted); font-size:14px;">لا توجد مواقع كباتن مباشرة حالياً.</div>';
+      } else if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="color:var(--muted); font-size:14px; padding:6px 0;">لا توجد نتائج مطابقة للبحث.</div>';
       } else {
-        listEl.innerHTML = locs.map(l => {
+        listEl.innerHTML = filtered.map(l => {
           const safeCode = escPrintHtml_(l.code);
           const isFocused = STATE.adminFocusedCode && STATE.adminFocusedCode.toUpperCase() === String(l.code || '').toUpperCase();
           const ordBadge = l.activeOrderId
@@ -5994,6 +5993,29 @@
           </div>`;
         }).join('');
       }
+    }
+
+    function renderAdminLiveMap(liveLocations, keepZoom, trailsMap) {
+      const locs = liveLocations || [];
+      const trails = (trailsMap && typeof trailsMap === 'object') ? trailsMap : (STATE.adminLastTrails || {});
+      STATE.adminLastLocs = locs;
+      STATE.adminLastTrails = trails;
+
+
+      const listEl = document.getElementById('adminLiveList');
+      const timeEl = document.getElementById('adminMapLastUpdate');
+      if (timeEl) {
+        const now = new Date();
+        const activeCount = Object.keys(trails).length;
+        timeEl.textContent = 'آخر تحديث: ' + now.toLocaleTimeString('ar-SY', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
+          (activeCount > 0 ? ` • ${activeCount} مسار نشط` : '');
+      }
+      if (!listEl) return;
+
+
+      STATE._lastLiveLocs = locs;
+      STATE._lastLiveTrails = trails;
+      renderAdminLiveListOnly_();
 
 
       const map = ensureAdminMap_();
@@ -6145,7 +6167,11 @@
     const ADMIN_FILTERS = {
       orderSearch: '', orderStatus: 'ALL', orderRest: '', orderCap: '',
       capSearch: '', capFilter: 'ALL',
-      restSearch: '', restFilter: 'ALL'
+      restSearch: '', restFilter: 'ALL',
+      thursdaySearch: '',
+      restSetSearch: '',
+      commCapSearch: '',
+      liveCapSearch: ''
     };
 
 
@@ -6342,11 +6368,15 @@
       ADMIN_PREV_SNAP_ = { orderMap: newOrderMap, kpi: newKpiSnap, nav: newNavSnap };
 
 
-      const _thActive = (data.settlements || []).filter(x => Number(x.ordersCount || 0) > 0);
+      STATE._lastThursdaySettlements = data.settlements || [];
+      const _thActive = STATE._lastThursdaySettlements.filter(x => Number(x.ordersCount || 0) > 0);
       const _thOrders = _thActive.reduce((a, x) => a + Number(x.ordersCount || 0), 0);
       const _thFees = _thActive.reduce((a, x) => a + Number(x.deliveryTotal || 0), 0);
       const _thComm = _thActive.reduce((a, x) => a + Number(x.amountDue || 0), 0);
-      document.getElementById('adminThursdayTab').innerHTML =
+      const _thTabEl = document.getElementById('adminThursdayTab');
+      const _thSearchPrev = document.getElementById('adminThursdaySearchInp');
+      const _thWasFocused = (_thSearchPrev && document.activeElement === _thSearchPrev);
+      _thTabEl.innerHTML =
         `<div class="card">` +
         `<div style="display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px; text-align:center;">` +
         `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">الكباتن العاملون</div><b style="font-size:16px;">${_thActive.length}</b></div>` +
@@ -6354,38 +6384,18 @@
         `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">إجمالي التوصيل</div><b style="font-size:16px;">${_thFees}</b></div>` +
         `<div style="background:var(--surface-2); border-radius:10px; padding:8px;"><div style="font-size:11px; color:var(--muted);">مجموع النسب</div><b style="font-size:16px; color:var(--orange);">${_thComm}</b></div>` +
         `</div>` +
-        `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">` +
+        `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">` +
         `<button class="btn btn-green" onclick="runThursdaySend()">📤 إرسال كشوفات الخميس عبر تيليغرام</button>` +
         `<button class="btn btn-outline" onclick="adminNav('commissions')">📊 تقرير النسب اليومي والأسبوعي</button>` +
-        `</div></div>` +
-        `<div class="admin-entity-grid">` +
-        (data.settlements || []).map(s => {
-          const capNet = (s.netCaptain !== undefined) ? s.netCaptain : Math.max(0, Number(s.deliveryTotal || 0) - Number(s.amountDue || 0));
-          const capRatePct = (s.ratePercent !== undefined) ? s.ratePercent : Math.round(Number(s.rate || 0) * 100);
-          const capWaMsg = s.statementText || ('كشف حساب التسوية الأسبوعي - Click & Go\nالكابتن: ' + s.name + ' (' + s.code + ')\nالطلبات المسلّمة: ' + s.ordersCount + '\nإجمالي التوصيل: ' + s.deliveryTotal + '\nنسبة العمولة (' + capRatePct + '%): ' + s.amountDue + '\nصافي مستحقات الكابتن: ' + capNet + '\nالمطلوب تحويله: ' + s.amountDue + '\nشام كاش: ' + (STATE.user && STATE.user.shamCash ? STATE.user.shamCash : ''));
-          const capWaUrl = s.waLink || (s.phone ? ('https://wa.me/963' + String(s.phone).replace(/^0/, '') + '?text=' + encodeURIComponent(capWaMsg)) : '');
-          const capEncMsg = encodeURIComponent(capWaMsg);
-          return `
-          <div class="entity-card">
-            <div class="entity-head">
-              <strong>${escPrintHtml_(s.name)} <small style="color:var(--muted);">(${escPrintHtml_(s.code)})</small></strong>
-              <span class="mini-pill ${s.chatId ? 'mp-ok' : 'mp-warn'}">${s.chatId ? 'تيليغرام ✓' : 'بدون تيليغرام'}</span>
-            </div>
-            <div class="entity-meta">
-              <div><span>طلبات الأسبوع</span><b>${s.ordersCount}</b></div>
-              <div><span>إجمالي التوصيل</span><b>${s.deliveryTotal}</b></div>
-              <div><span>الصافي للكابتن</span><b style="color:var(--teal);">${capNet}</b></div>
-              <div><span>العمولة (${capRatePct}%)</span><b style="color:var(--orange);">${s.amountDue}</b></div>
-            </div>
-            <div class="entity-actions" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-              ${capWaUrl ? `<a class="btn btn-sm btn-green" target="_blank" href="${capWaUrl}">💬 واتساب</a>` : `<button class="btn btn-sm btn-outline" disabled>بدون رقم</button>`}
-              ${s.chatId ? `<button class="btn btn-sm btn-outline" onclick="sendSingleCapTg('${escPrintHtml_(s.code)}')">✈️ تيليغرام</button>` : `<button class="btn btn-sm btn-outline" disabled>تيليغرام غير مربوط</button>`}
-              <button class="btn btn-sm btn-outline" onclick="copyEncodedText(this, '${capEncMsg}', '📋 نسخ الكشف')">📋 نسخ الكشف</button>
-              <button class="btn btn-sm btn-primary" onclick="confirmCapPay('${escPrintHtml_(s.code)}')">✓ تأكيد الدفع</button>
-            </div>
-          </div>`;
-        }).join('') +
-        `</div>`;
+        `</div>` +
+        `<input type="text" id="adminThursdaySearchInp" placeholder="🔍 بحث باسم الكابتن أو الكود أو رقم الهاتف..." value="${escPrintHtml_(ADMIN_FILTERS.thursdaySearch || '')}" oninput="ADMIN_FILTERS.thursdaySearch=this.value; renderAdminThursdayListOnly_();" style="margin:0; width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border-color, #CBD5E1); font-size:13.5px;">` +
+        `</div>` +
+        `<div id="adminThursdayFilteredGrid" class="admin-entity-grid"></div>`;
+      renderAdminThursdayListOnly_();
+      if (_thWasFocused) {
+        const _el = document.getElementById('adminThursdaySearchInp');
+        if (_el) { _el.focus(); const len = _el.value.length; try { _el.setSelectionRange(len, len); } catch(e){} }
+      }
 
 
       renderRestSettlementList(data.restSettlements || [], STATE.selectedRestMonth);
@@ -7359,7 +7369,89 @@
     }
 
 
+    function renderAdminThursdayListOnly_() {
+      const grid = document.getElementById('adminThursdayFilteredGrid');
+      if (!grid) return;
+      const all = Array.isArray(STATE._lastThursdaySettlements) ? STATE._lastThursdaySettlements : [];
+      const q = String(ADMIN_FILTERS.thursdaySearch || '').trim().toLowerCase();
+      const filtered = q
+        ? all.filter(s => {
+            const hay = (String(s.name || '') + ' ' + String(s.code || '') + ' ' + String(s.phone || '')).toLowerCase();
+            return hay.indexOf(q) > -1;
+          })
+        : all;
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1; text-align:center; color:var(--muted);">لا يوجد كابتن مطابق للبحث.</div>`;
+        return;
+      }
+      grid.innerHTML = filtered.map(s => {
+        const capNet = (s.netCaptain !== undefined) ? s.netCaptain : Math.max(0, Number(s.deliveryTotal || 0) - Number(s.amountDue || 0));
+        const capRatePct = (s.ratePercent !== undefined) ? s.ratePercent : Math.round(Number(s.rate || 0) * 100);
+        const capWaMsg = s.statementText || ('كشف حساب التسوية الأسبوعي - Click & Go\nالكابتن: ' + s.name + ' (' + s.code + ')\nالطلبات المسلّمة: ' + s.ordersCount + '\nإجمالي التوصيل: ' + s.deliveryTotal + '\nنسبة العمولة (' + capRatePct + '%): ' + s.amountDue + '\nصافي مستحقات الكابتن: ' + capNet + '\nالمطلوب تحويله: ' + s.amountDue + '\nشام كاش: ' + (STATE.user && STATE.user.shamCash ? STATE.user.shamCash : ''));
+        const capWaUrl = s.waLink || (s.phone ? ('https://wa.me/963' + String(s.phone).replace(/^0/, '') + '?text=' + encodeURIComponent(capWaMsg)) : '');
+        const capEncMsg = encodeURIComponent(capWaMsg);
+        return `
+        <div class="entity-card">
+          <div class="entity-head">
+            <strong>${escPrintHtml_(s.name)} <small style="color:var(--muted);">(${escPrintHtml_(s.code)})</small></strong>
+            <span class="mini-pill ${s.chatId ? 'mp-ok' : 'mp-warn'}">${s.chatId ? 'تيليغرام ✓' : 'بدون تيليغرام'}</span>
+          </div>
+          <div class="entity-meta">
+            <div><span>طلبات الأسبوع</span><b>${s.ordersCount}</b></div>
+            <div><span>إجمالي التوصيل</span><b>${s.deliveryTotal}</b></div>
+            <div><span>الصافي للكابتن</span><b style="color:var(--teal);">${capNet}</b></div>
+            <div><span>العمولة (${capRatePct}%)</span><b style="color:var(--orange);">${s.amountDue}</b></div>
+          </div>
+          <div class="entity-actions" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            ${capWaUrl ? `<a class="btn btn-sm btn-green" target="_blank" href="${capWaUrl}">💬 واتساب</a>` : `<button class="btn btn-sm btn-outline" disabled>بدون رقم</button>`}
+            ${s.chatId ? `<button class="btn btn-sm btn-outline" onclick="sendSingleCapTg('${escPrintHtml_(s.code)}')">✈️ تيليغرام</button>` : `<button class="btn btn-sm btn-outline" disabled>تيليغرام غير مربوط</button>`}
+            <button class="btn btn-sm btn-outline" onclick="copyEncodedText(this, '${capEncMsg}', '📋 نسخ الكشف')">📋 نسخ الكشف</button>
+            <button class="btn btn-sm btn-primary" onclick="confirmCapPay('${escPrintHtml_(s.code)}')">✓ تأكيد الدفع</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderRestSettlementListOnly_() {
+      const box = document.getElementById('adminRestSettlementFilteredList');
+      if (!box) return;
+      const list = Array.isArray(STATE._lastRestSettlements) ? STATE._lastRestSettlements : [];
+      const q = String(ADMIN_FILTERS.restSetSearch || '').trim().toLowerCase();
+      const filtered = q
+        ? list.filter(r => {
+            const hay = (String(r.name || '') + ' ' + String(r.code || '')).toLowerCase();
+            return hay.indexOf(q) > -1;
+          })
+        : list;
+      if (filtered.length === 0) {
+        box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">لا يوجد مطعم مطابق للبحث.</div>`;
+        return;
+      }
+      box.innerHTML = filtered.map(r => {
+        const netRest = (r.netRestaurant !== undefined) ? r.netRestaurant : Math.max(0, Number(r.foodTotal || 0) - Number(r.commissionDue || 0));
+        const restMsg = r.statementText || ('كشف عمولة Click & Go الشهري (' + r.month + ')\nالمطعم: ' + r.name + ' (' + r.code + ')\nالطلبات المكتملة: ' + r.ordersCount + '\nصافي الأكل: ' + r.foodTotal + '\nنسبة العمولة (' + r.commissionRate + '%): ' + r.commissionDue + '\nالصافي للمطعم: ' + netRest + '\nشام كاش: ' + (STATE.user && STATE.user.shamCash ? STATE.user.shamCash : ''));
+        const restEncMsg = encodeURIComponent(restMsg);
+        return `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong>${escPrintHtml_(r.name)} (${escPrintHtml_(r.code)})</strong>
+            <span class="badge ${r.status==='تم التحويل'?'b-done':'b-new'}">${escPrintHtml_(r.status)}</span>
+          </div>
+          <small style="display:block; margin-top:4px;">الطلبات: <b>${r.ordersCount}</b> • قيمة الأكل: <b>${r.foodTotal}</b> • العمولة (${r.commissionRate}%): <b style="color:var(--orange);">${r.commissionDue}</b> • الصافي للمطعم: <b style="color:var(--teal);">${netRest}</b></small>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px;">
+            ${r.waLink ? `<a class="btn btn-sm btn-green" target="_blank" href="${r.waLink}">💬 واتساب</a>` : `<button class="btn btn-sm btn-outline" disabled>لا يوجد رقم</button>`}
+            ${r.chatId ? `<button class="btn btn-sm btn-outline" onclick="sendSingleRestTg('${r.month}','${escPrintHtml_(r.code)}')">✈️ تيليغرام</button>` : `<button class="btn btn-sm btn-outline" disabled>تيليغرام غير مربوط</button>`}
+            <button class="btn btn-sm btn-outline" onclick="copyEncodedText(this, '${restEncMsg}', '📋 نسخ الكشف')">📋 نسخ الكشف</button>
+            <button class="btn btn-sm btn-primary" onclick="confirmRestPay('${r.month}','${escPrintHtml_(r.code)}')">✓ تأكيد الدفع</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
     function renderRestSettlementList(list, monthStr) {
+      STATE._lastRestSettlements = list || [];
+      const _prev = document.getElementById('adminRestSetSearchInp');
+      const _wasF = (_prev && document.activeElement === _prev);
       document.getElementById('adminRestSettlementTab').innerHTML = `
         <div class="card">
           <label>اختر الشهر</label>
@@ -7368,26 +7460,14 @@
             <button class="btn btn-sm btn-primary" onclick="reloadRestSettlements()">عرض</button>
           </div>
           <button class="btn btn-green btn-block" style="margin-top:10px;" onclick="saveAndSendRestSettlements()">💾 حفظ وإرسال كشوفات الشهر</button>
-        </div>` +
-        list.map(r => {
-          const netRest = (r.netRestaurant !== undefined) ? r.netRestaurant : Math.max(0, Number(r.foodTotal || 0) - Number(r.commissionDue || 0));
-          const restMsg = r.statementText || ('كشف عمولة Click & Go الشهري (' + r.month + ')\nالمطعم: ' + r.name + ' (' + r.code + ')\nالطلبات المكتملة: ' + r.ordersCount + '\nصافي الأكل: ' + r.foodTotal + '\nنسبة العمولة (' + r.commissionRate + '%): ' + r.commissionDue + '\nالصافي للمطعم: ' + netRest + '\nشام كاش: ' + (STATE.user && STATE.user.shamCash ? STATE.user.shamCash : ''));
-          const restEncMsg = encodeURIComponent(restMsg);
-          return `
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong>${escPrintHtml_(r.name)} (${escPrintHtml_(r.code)})</strong>
-              <span class="badge ${r.status==='تم التحويل'?'b-done':'b-new'}">${escPrintHtml_(r.status)}</span>
-            </div>
-            <small style="display:block; margin-top:4px;">الطلبات: <b>${r.ordersCount}</b> • قيمة الأكل: <b>${r.foodTotal}</b> • العمولة (${r.commissionRate}%): <b style="color:var(--orange);">${r.commissionDue}</b> • الصافي للمطعم: <b style="color:var(--teal);">${netRest}</b></small>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px;">
-              ${r.waLink ? `<a class="btn btn-sm btn-green" target="_blank" href="${r.waLink}">💬 واتساب</a>` : `<button class="btn btn-sm btn-outline" disabled>لا يوجد رقم</button>`}
-              ${r.chatId ? `<button class="btn btn-sm btn-outline" onclick="sendSingleRestTg('${r.month}','${escPrintHtml_(r.code)}')">✈️ تيليغرام</button>` : `<button class="btn btn-sm btn-outline" disabled>تيليغرام غير مربوط</button>`}
-              <button class="btn btn-sm btn-outline" onclick="copyEncodedText(this, '${restEncMsg}', '📋 نسخ الكشف')">📋 نسخ الكشف</button>
-              <button class="btn btn-sm btn-primary" onclick="confirmRestPay('${r.month}','${escPrintHtml_(r.code)}')">✓ تأكيد الدفع</button>
-            </div>
-          </div>`;
-        }).join('');
+          <input type="text" id="adminRestSetSearchInp" placeholder="🔍 بحث باسم المطعم أو الكود..." value="${escPrintHtml_(ADMIN_FILTERS.restSetSearch || '')}" oninput="ADMIN_FILTERS.restSetSearch=this.value; renderRestSettlementListOnly_();" style="margin:10px 0 0 0; width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border-color, #CBD5E1); font-size:13.5px;">
+        </div>
+        <div id="adminRestSettlementFilteredList"></div>`;
+      renderRestSettlementListOnly_();
+      if (_wasF) {
+        const _el = document.getElementById('adminRestSetSearchInp');
+        if (_el) { _el.focus(); const len = _el.value.length; try { _el.setSelectionRange(len, len); } catch(e){} }
+      }
     }
 
 
@@ -7904,22 +7984,29 @@
       if (el) el.classList.toggle('hidden');
     }
 
-    function renderCommissionsReport(rep) {
-      const body = document.getElementById('adminCommissionsBody');
-      if (!body) return;
-      const t = rep.today || {};
-      const w = rep.currentWeek || {};
-      const u = rep.unsettledTotal || {};
+    function renderCommissionsDailyOnly_() {
+      const grid = document.getElementById('adminCommissionsDailyGrid');
+      if (!grid) return;
+      const rep = STATE._lastCommissionsReport || {};
       const daily = rep.daily || [];
-      const weekly = rep.weekly || [];
-
-      const dailyHtml = daily.length ? daily.map((d, idx) => {
-        const capRows = (d.captains || []).map(c => `
+      const q = String(ADMIN_FILTERS.commCapSearch || '').trim().toLowerCase();
+      if (!daily.length) {
+        grid.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">لا توجد طلبات مسلّمة مسجلة بعد.</div>`;
+        return;
+      }
+      const matchedDays = [];
+      daily.forEach((d, idx) => {
+        const allCaps = d.captains || [];
+        const caps = q
+          ? allCaps.filter(c => (String(c.name || '') + ' ' + String(c.code || '')).toLowerCase().indexOf(q) > -1)
+          : allCaps;
+        if (q && caps.length === 0) return;
+        const capRows = caps.map(c => `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line, rgba(0,0,0,0.06)); font-size:12px;">
             <span><b>${escPrintHtml_(c.name)}</b> <small style="color:var(--muted);">(${escPrintHtml_(c.code)} • ${c.ratePercent}%)</small></span>
             <span>${c.ordersCount} طلب | توصيل: ${c.deliveryTotal} | <b style="color:var(--orange);">نسبة: ${c.commission}</b></span>
           </div>`).join('');
-        return `
+        matchedDays.push(`
           <div class="entity-card">
             <div class="entity-head">
               <strong>${escPrintHtml_(d.dayName)} — ${escPrintHtml_(d.date)}</strong>
@@ -7934,11 +8021,25 @@
             <div class="entity-actions" style="display:flex; gap:6px;">
               <button type="button" class="btn btn-sm btn-outline" style="width:100%;" onclick="toggleCommDayDetails(${idx})">👥 عرض تفصيل الكباتن لهذا اليوم</button>
             </div>
-            <div id="commDayDet_${idx}" class="hidden" style="margin-top:8px; background:var(--surface-2); border-radius:10px; padding:6px;">
+            <div id="commDayDet_${idx}" class="${q ? '' : 'hidden'}" style="margin-top:8px; background:var(--surface-2); border-radius:10px; padding:6px;">
               ${capRows || '<div style="font-size:12px; color:var(--muted); padding:6px;">لا يوجد تفاصيل</div>'}
             </div>
-          </div>`;
-      }).join('') : `<div class="card" style="text-align:center; color:var(--muted);">لا توجد طلبات مسلّمة مسجلة بعد.</div>`;
+          </div>`);
+      });
+      grid.innerHTML = matchedDays.length
+        ? matchedDays.join('')
+        : `<div class="card" style="grid-column:1/-1; text-align:center; color:var(--muted);">لا يوجد كابتن مطابق للبحث في الأيام المسجلة.</div>`;
+    }
+
+    function renderCommissionsReport(rep) {
+      STATE._lastCommissionsReport = rep || {};
+      const body = document.getElementById('adminCommissionsBody');
+      if (!body) return;
+      const t = rep.today || {};
+      const w = rep.currentWeek || {};
+      const u = rep.unsettledTotal || {};
+      const daily = rep.daily || [];
+      const weekly = rep.weekly || [];
 
       const weeklyHtml = weekly.length ? weekly.map(wk => `
         <div class="entity-card">
@@ -7983,9 +8084,13 @@
         </div>
         <h3 style="margin:12px 4px 8px; font-size:14px;">🗓 مجموع النسب حسب الأسبوع</h3>
         <div class="admin-entity-grid" style="margin-bottom:14px;">${weeklyHtml}</div>
+        <div class="card" style="margin-bottom:10px;">
+          <input type="text" id="adminCommCapSearchInp" placeholder="🔍 بحث باسم الكابتن أو الكود داخل تقرير النسب اليومي..." value="${escPrintHtml_(ADMIN_FILTERS.commCapSearch || '')}" oninput="ADMIN_FILTERS.commCapSearch=this.value; renderCommissionsDailyOnly_();" style="margin:0; width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border-color, #CBD5E1); font-size:13.5px;">
+        </div>
         <h3 style="margin:12px 4px 8px; font-size:14px;">📅 مجموع النسب حسب اليوم (مع التاريخ والأسبوع والكباتن)</h3>
-        <div class="admin-entity-grid">${dailyHtml}</div>
+        <div id="adminCommissionsDailyGrid" class="admin-entity-grid"></div>
       `;
+      renderCommissionsDailyOnly_();
     }
 
 
@@ -8308,6 +8413,73 @@
     }
 
 
+    function adminAssignOrderCap_(orderId, btnEl) {
+      if (!STATE.user || STATE.user.role !== 'admin') return;
+      const sel = document.getElementById('admAssignCapSel_' + orderId);
+      const capName = sel ? String(sel.value || '').trim() : '';
+      if (!capName) {
+        alert('يرجى اختيار اسم الكابتن أولاً.');
+        return;
+      }
+      if (!confirm('تأكيد إسناد وقبول الطلب #' + orderId + ' للكابتن ' + capName + '؟')) return;
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ جاري الإسناد...'; }
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.ok) {
+            loadData();
+          } else {
+            alert((res && res.msg) ? res.msg : 'تعذر إسناد الطلب.');
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✓ إسناد وقبول'; }
+          }
+        })
+        .withFailureHandler(() => {
+          alert('حدث خطأ أثناء الاتصال بالخادم.');
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✓ إسناد وقبول'; }
+        })
+        .updateOrderStatus(String(orderId), 'تم قبول الكابتن', capName);
+    }
+
+    function adminOrderAction_(orderId, act, capName, btnEl) {
+      if (!STATE.user || STATE.user.role !== 'admin') return;
+      const oid = String(orderId);
+      const cleanCap = String(capName || '').trim();
+      if (act === 'pickup') {
+        if (!confirm('تأكيد استلام الطلب #' + oid + ' من المطعم (تحويله إلى: قيد التوصيل)؟')) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ جاري التحديث...'; }
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.ok) loadData();
+            else { alert((res && res.msg) ? res.msg : 'تعذر تحديث الحالة.'); loadData(); }
+          })
+          .withFailureHandler(() => { alert('تعذر الاتصال بالخادم.'); loadData(); })
+          .updateOrderStatus(oid, 'قيد التوصيل', cleanCap || null);
+      } else if (act === 'deliver') {
+        const msg = cleanCap
+          ? 'تأكيد تسليم الطلب #' + oid + ' للزبون نيابةً عن الكابتن (' + cleanCap + ')؟\nسيتم إنهاء التتبع واحتساب العمولة/الرصيد كالمعتاد.'
+          : 'تأكيد تسليم الطلب #' + oid + ' للزبون مباشرةً من الإشراف؟';
+        if (!confirm(msg)) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ جاري التسليم...'; }
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.ok) loadData();
+            else { alert((res && res.msg) ? res.msg : 'تعذر تسليم الطلب.'); loadData(); }
+          })
+          .withFailureHandler(() => { alert('تعذر الاتصال بالخادم.'); loadData(); })
+          .updateOrderStatus(oid, 'تم التسليم', cleanCap || null);
+      } else if (act === 'release') {
+        const reason = prompt('سبب إرجاع الطلب #' + oid + ' متاحاً (اختياري):', 'إجراء إداري من الإشراف');
+        if (reason === null) return;
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = '⏳ جاري الإرجاع...'; }
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.ok) loadData();
+            else { alert((res && res.msg) ? res.msg : 'تعذر إرجاع الطلب.'); loadData(); }
+          })
+          .withFailureHandler(() => { alert('تعذر الاتصال بالخادم.'); loadData(); })
+          .releaseOrderByCaptain(oid, cleanCap, reason);
+      }
+    }
+
     function renderOrderCard(o, mode) {
       const cls = (o.status === 'جديد' || o.status === 'تم قبول الكابتن') ? 'b-new'
         : o.status === 'قيد التوصيل' ? 'b-way'
@@ -8349,7 +8521,7 @@
       const restCapPhoneRaw = normalizePhoneDigits(o.restaurantCaptainPhone);
       const restCoordsObj = findRestaurantCoords_(o.restaurant, o);
       const restGmapsUrl = restCoordsObj
-        ? `https://www.google.com/maps/dir/?api=1&destination=${restCoordsObj[0]},${restCoordsObj[1]}&travelmode=driving`
+        ? `https://maps.google.com/?q=${restCoordsObj[0]},${restCoordsObj[1]}`
         : '';
       const restPhoneBar = (mode === 'captain_mine' && (restCapPhoneRaw || restGmapsUrl))
         ? `<div style="margin-top:6px; background:#F0FDFA; border:1px solid #99F6E4; border-radius:8px; padding:8px 10px; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -8540,7 +8712,35 @@
             📋 <b>حالة الكابتن (${escPrintHtml_(o.captain)}):</b> ${escPrintHtml_(fallbackLabel)}
           </div>`;
         }
-        actions = `${timelineHtml}${phoneActions}${editOrderBtn}${liveTrackBtn}${nearestBtn}${adminCancelBtn}`;
+        let adminCapActionsBox = '';
+        if (o.status !== 'تم التسليم' && o.status !== 'ملغي') {
+          const safeId = escPrintHtml_(o.id);
+          const safeCap = escPrintHtml_(o.captain || '');
+          const capOpts = ((STATE.data && Array.isArray(STATE.data.captains)) ? STATE.data.captains : [])
+            .map(c => `<option value="${escPrintHtml_(c.name)}" ${c.name === o.captain ? 'selected' : ''}>${escPrintHtml_(c.name)} (${escPrintHtml_(c.code || '')})</option>`)
+            .join('');
+          const assignRow = (o.status === 'جديد' || !o.captain)
+            ? `<div style="display:flex; gap:6px; margin-bottom:6px; align-items:center;">
+                 <select id="admAssignCapSel_${safeId}" style="flex:1; margin:0; padding:7px 8px; border-radius:8px; border:1px solid #CBD5E1; font-size:12.5px;">
+                   <option value="">— اختر كابتن للإسناد —</option>
+                   ${capOpts}
+                 </select>
+                 <button type="button" class="btn btn-sm btn-primary" onclick="adminAssignOrderCap_('${safeId}', this)">✓ إسناد وقبول</button>
+               </div>`
+            : '';
+          const pickupBtn = (o.status === 'تم قبول الكابتن')
+            ? `<button type="button" class="btn btn-sm btn-block" style="background:#0284C7; color:#fff; margin-bottom:6px;" onclick="adminOrderAction_('${safeId}', 'pickup', '${safeCap}', this)">📦 تم الاستلام من المطعم (قيد التوصيل)</button>`
+            : '';
+          const deliverBtn = `<button type="button" class="btn btn-sm btn-green btn-block" style="margin-bottom:6px;" onclick="adminOrderAction_('${safeId}', 'deliver', '${safeCap}', this)">✓ تم التسليم للزبون (إشراف)</button>`;
+          const releaseBtn = (o.captain && (o.status === 'تم قبول الكابتن' || o.status === 'قيد التوصيل' || o.status === 'تم الاستلام من المطعم'))
+            ? `<button type="button" class="btn btn-sm btn-outline btn-block" onclick="adminOrderAction_('${safeId}', 'release', '${safeCap}', this)">↩️ إرجاع الطلب متاحاً (إلغاء الإسناد)</button>`
+            : '';
+          adminCapActionsBox = `<div style="margin-top:8px; background:#EFF6FF; border:1.5px solid #93C5FD; border-radius:10px; padding:9px 10px;">
+            <div style="font-size:12px; font-weight:800; color:#1E40AF; margin-bottom:6px;">🛡️ صلاحيات الإشراف المباشرة (بدل الكابتن)</div>
+            ${assignRow}${pickupBtn}${deliverBtn}${releaseBtn}
+          </div>`;
+        }
+        actions = `${timelineHtml}${adminCapActionsBox}${phoneActions}${editOrderBtn}${liveTrackBtn}${nearestBtn}${adminCancelBtn}`;
       }
 
 
